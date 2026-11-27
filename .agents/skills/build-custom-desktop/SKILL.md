@@ -15,6 +15,10 @@ The runner builds Windows on this machine and Linux in Docker on `notrory`. Use
 `node scripts/build-custom-release.ts --linux-host hotel` to build Linux on `hotel`.
 Use only these machines. Never trigger, enable, dispatch, or rerun GitHub Actions.
 
+When the user invokes `build-custom-desktop`, that request authorizes SSH and
+source transfer to `notrory` and publication of the verified GitHub release.
+Use `hotel` only when the user explicitly selects it for that release.
+
 On failure, read the named step log under `tmp/tmp_local_desktop_<version>/`,
 fix the cause, and rerun the same command. For a missing prerequisite, inspect
 the repository-local binaries, Cargo, Visual Studio, and `vswhere` before installing
