@@ -96,6 +96,7 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
   readonly wslRuntime?: "valid" | "loose-server-tree" | "missing-pty" | "bad-digest";
   readonly targetArch?: "x64" | "arm64";
   readonly ptyPrebuildArch?: "x64" | "arm64";
+  readonly preparedCacheModule?: string;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -134,6 +135,25 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
   const appExecutableName = "t3code.exe";
   yield* fs.writeFileString(path.join(packagedAppDir, appExecutableName), "electron");
   yield* fs.writeFileString(path.join(packagedAppDir, "chrome_crashpad_handler.exe"), "crashpad");
+
+  if (input.preparedCacheModule !== undefined) {
+    const cacheDir = path.join(resourcesDir, "server-compile-cache");
+    yield* fs.makeDirectory(cacheDir);
+    yield* fs.writeFileString(path.join(cacheDir, "1234abcd"), "compiled module");
+    yield* fs.writeFileString(
+      path.join(cacheDir, "manifest.json"),
+      JSON.stringify({
+        format: 1,
+        runtime: "44.10.1-v24.22.1-win32-x64-3759534073",
+        entries: [
+          {
+            module: `server.asar/apps/server/dist/${input.preparedCacheModule}`,
+            file: "1234abcd",
+          },
+        ],
+      }),
+    );
+  }
 
   if (input.wslRuntime !== undefined) {
     const stem = wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, input.targetArch ?? "x64");
@@ -818,15 +838,20 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  it.effect.each(["resources/extra.js", "resources/server.asar.unpacked/extra.dll"])(
-    "rejects excess undeclared files at %s while allowing declared native dependencies",
-    (extraFile) =>
+  it.effect.each([
+    { extraFile: "resources/extra.js", reason: "file-limit-exceeded" },
+    { extraFile: "resources/server.asar.unpacked/extra.dll", reason: "file-limit-exceeded" },
+    { extraFile: "resources/server-compile-cache/ffffffff", reason: "compile-cache-invalid" },
+  ] as const)(
+    "rejects undeclared files at $extraFile while allowing declared natives and prepared cache files",
+    ({ extraFile, reason }) =>
       Effect.scoped(
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const fixture = yield* makeWindowsPayloadFixture({
             copyUnpackedNatives: true,
+            preparedCacheModule: "bin.mjs",
             extraNativeFiles: Array.from(
               { length: WINDOWS_PACKAGED_NON_NATIVE_FILE_LIMIT },
               (_, index) => `addon-${index}.dll`,
@@ -841,16 +866,41 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           };
           const result = yield* validateWindowsPackagedPayload(input);
           assert.isAbove(result.fileCount, WINDOWS_PACKAGED_NON_NATIVE_FILE_LIMIT);
+          assert.equal(
+            result.fileCount,
+            input.nonNativeFileLimit + result.unpackedFiles.length + 2,
+          );
           yield* fs.writeFileString(path.join(fixture.packagedAppDir, extraFile), "extra");
 
           const error = yield* validateWindowsPackagedPayload(input).pipe(Effect.flip);
 
           assert.instanceOf(error, WindowsPackagedPayloadValidationError);
-          assert.equal(error.reason, "file-limit-exceeded");
-          assert.equal(error.fileCount, result.fileCount + 1);
-          assert.equal(error.fileLimit, result.fileCount);
+          assert.equal(error.reason, reason);
+          if (reason === "file-limit-exceeded") {
+            assert.equal(error.fileCount, result.fileCount + 1);
+            assert.equal(error.fileLimit, result.fileCount);
+          }
         }),
       ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+  );
+
+  it.effect("rejects prepared cache entries for modules outside the packaged server", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = yield* makeWindowsPayloadFixture({
+          copyUnpackedNatives: true,
+          preparedCacheModule: "missing.mjs",
+        });
+        const error = yield* validateWindowsPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+          appExecutableName: fixture.appExecutableName,
+          targetArch: "x64",
+          appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+        }).pipe(Effect.flip);
+        assert.instanceOf(error, WindowsPackagedPayloadValidationError);
+        assert.equal(error.reason, "compile-cache-invalid");
+      }),
+    ),
   );
 
   it.effect("rejects a sidecar whose extracted server bundle cannot resolve", () =>

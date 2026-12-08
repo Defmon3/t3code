@@ -754,6 +754,7 @@ const WindowsPackagedPayloadValidationReason = Schema.Literals([
   "resource-monitor-missing",
   "wsl-runtime-missing",
   "wsl-runtime-invalid",
+  "compile-cache-invalid",
   "file-limit-exceeded",
 ]);
 
@@ -783,6 +784,9 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
     }
     if (this.reason === "wsl-runtime-invalid") {
       return "Windows packaged payload contains an invalid WSL runtime archive.";
+    }
+    if (this.reason === "compile-cache-invalid") {
+      return "Windows packaged payload contains an invalid prepared server compile cache.";
     }
     if (this.reason === "sidecar-invalid") {
       return "Windows packaged payload contains an invalid server.asar sidecar.";
@@ -3317,6 +3321,64 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
   return count;
 });
 
+const decodePreparedServerCache = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      format: Schema.Literal(1),
+      runtime: Schema.String.check(Schema.isMinLength(1)),
+      entries: Schema.Array(
+        Schema.Struct({
+          module: Schema.String.check(
+            Schema.isPattern(/^server\.asar\/apps\/server\/dist\/[^/\\]+\.mjs$/),
+          ),
+          file: Schema.String.check(Schema.isPattern(/^[a-f0-9]{8}$/)),
+        }),
+      ).check(Schema.isMinLength(1)),
+    }),
+  ),
+);
+
+const countPreparedServerCacheFiles = Effect.fn("desktopArtifact.countPreparedServerCacheFiles")(
+  function* (resourcesDir: string, asarPath: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = path.join(resourcesDir, "server-compile-cache");
+    if (!(yield* fs.exists(directory))) return 0;
+    if ((yield* fs.lstat(directory)).type !== "Directory") {
+      return yield* Effect.fail(new Error("Prepared server cache is not a directory"));
+    }
+    const files = yield* fs.readDirectory(directory);
+    for (const file of files) {
+      if ((yield* fs.lstat(path.join(directory, file))).type !== "File") {
+        return yield* Effect.fail(new Error(`Not a prepared cache file: ${file}`));
+      }
+    }
+    const manifest = yield* fs
+      .readFileString(path.join(directory, "manifest.json"))
+      .pipe(Effect.flatMap(decodePreparedServerCache));
+    const declaredFiles = new Set(["manifest.json"]);
+    const declaredModules = new Set<string>();
+    for (const entry of manifest.entries) {
+      if (declaredFiles.has(entry.file) || declaredModules.has(entry.module)) {
+        return yield* Effect.fail(new Error(`Duplicate prepared cache entry: ${entry.module}`));
+      }
+      yield* Effect.try({
+        try: () => {
+          const record = statFile(asarPath, path.join(...entry.module.split("/").slice(1)), false);
+          if (!("size" in record)) throw new Error(`Not a server ASAR file: ${entry.module}`);
+        },
+        catch: (cause) => cause,
+      });
+      declaredFiles.add(entry.file);
+      declaredModules.add(entry.module);
+    }
+    if (files.length !== declaredFiles.size || files.some((file) => !declaredFiles.has(file))) {
+      return yield* Effect.fail(new Error("Prepared server cache files do not match the manifest"));
+    }
+    return files.length;
+  },
+);
+
 export const verifyWindowsPrimaryFffNativeLoad = Effect.fn(
   "desktopArtifact.verifyWindowsPrimaryFffNativeLoad",
 )(function* (input: {
@@ -3624,11 +3686,21 @@ export const validateWindowsPackagedPayload = Effect.fn(
     }
   }
 
-  const fileCount = yield* countPayloadFiles(packagedAppDir);
   const nativeFileCount = unpackedFiles.filter((file) =>
     NodePath.matchesGlob(file, WINDOWS_NATIVE_ASAR_UNPACK_GLOB),
   ).length;
-  const fileLimit = nonNativeFileLimit + nativeFileCount;
+  const cacheFileCount = yield* countPreparedServerCacheFiles(resourcesDir, asarPath).pipe(
+    Effect.mapError(
+      (cause) =>
+        new WindowsPackagedPayloadValidationError({
+          reason: "compile-cache-invalid",
+          packagedAppDir,
+          cause,
+        }),
+    ),
+  );
+  const fileLimit = nonNativeFileLimit + nativeFileCount + cacheFileCount;
+  const fileCount = yield* countPayloadFiles(packagedAppDir);
   if (fileCount > fileLimit) {
     return yield* new WindowsPackagedPayloadValidationError({
       reason: "file-limit-exceeded",
