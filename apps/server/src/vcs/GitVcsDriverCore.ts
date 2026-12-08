@@ -9076,7 +9076,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
     const output = yield* executeGitWithStableDiagnostics(
       "GitVcsDriver.getCommitDiff.show",
-      input.cwd,
+      repositoryPaths.worktreeRoot ?? input.cwd,
       [
         "show",
         "--format=",

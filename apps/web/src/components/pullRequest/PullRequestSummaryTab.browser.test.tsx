@@ -143,7 +143,6 @@ async function render(value = detail) {
   return Object.assign(screen, {
     click: (title: string) => act(async () => heading(title).click()),
     expanded: (title: string) => heading(title).getAttribute("aria-expanded"),
-    count: (title: string) => heading(title).querySelectorAll("span")[1]?.textContent,
     visibleText: () => container.innerText,
   });
 }
@@ -194,7 +193,8 @@ it("ticks a description checkbox placed after an attachment and edits from the t
   expect(screen.container.querySelector("textarea")!.value).toBe(ticked);
 });
 
-it("shows the related issue count while its section is open or closed", async () => {
+it("keeps reported issues visible when the host returns an incomplete list", async () => {
+  setup();
   await using screen = await render({
     ...detail,
     linkedIssuesTruncated: true,
@@ -209,13 +209,10 @@ it("shows the related issue count while its section is open or closed", async ()
       },
     ],
   });
-  expect(screen.count("Related issues")).toBe("1");
+  await expect
+    .element(screen.getByRole("link", { name: "owner/repo#12 Linked issue" }))
+    .toHaveAttribute("href", "https://github.com/owner/repo/issues/12");
   expect(screen.visibleText()).toContain("The linked issue list may be incomplete.");
-
-  await screen.click("Related issues");
-
-  expect(screen.expanded("Related issues")).toBe("false");
-  expect(screen.count("Related issues")).toBe("1");
 });
 
 it.each([
@@ -224,6 +221,7 @@ it.each([
 ] as const)(
   "shows the empty linked issue state when incomplete is %s",
   async (truncated, shown, hidden) => {
+    setup();
     await using screen = await render({
       ...detail,
       linkedIssues: [],

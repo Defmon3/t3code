@@ -10081,6 +10081,19 @@ it.effect("returns full commit details and root commit changed files", () =>
     const fileDiff = yield* driver.getCommitDiff({ cwd, hash, filePath: "SECOND.md" });
     assert.include(fileDiff.diff, "+second");
 
+    const fileSystem = yield* FileSystem.FileSystem;
+    const pathService = yield* Path.Path;
+    const projectCwd = pathService.join(cwd, "apps", "server");
+    yield* fileSystem.makeDirectory(projectCwd, { recursive: true });
+    const projectFiles = yield* driver.listCommitFiles({ cwd: projectCwd, hash });
+    assert.deepEqual(projectFiles.files, files.files);
+    const projectFileDiff = yield* driver.getCommitDiff({
+      cwd: projectCwd,
+      hash,
+      filePath: projectFiles.files[0]!.path,
+    });
+    assert.deepEqual(projectFileDiff, fileDiff);
+
     const initialHash = details.commit?.parentHashes[0];
     assert.ok(initialHash);
     const initial = yield* driver.getCommitDetails({ cwd, hash: initialHash });

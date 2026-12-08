@@ -195,7 +195,7 @@ export const ComposerPendingApprovalPanel = memo(function ComposerPendingApprova
       {approval.reason && approval.reason !== approval.bypass?.rule ? (
         <span
           className={cn(
-            "w-full min-w-0 whitespace-pre-wrap text-muted-foreground wrap-break-word",
+            "w-full min-w-0 whitespace-pre-wrap text-muted-foreground select-text! wrap-break-word",
             approval.requestKind === "command" ? "text-xs" : "text-2xs",
           )}
         >

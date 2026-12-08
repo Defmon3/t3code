@@ -1121,6 +1121,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
           provider: detail.provider,
           displayKey: `${issue.repository}#${issue.number}`,
         }))}
+        reportedTruncated={detail.linkedIssuesTruncated}
       />
 
       <PullRequestSection

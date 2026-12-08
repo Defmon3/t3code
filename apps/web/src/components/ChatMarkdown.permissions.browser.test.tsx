@@ -165,7 +165,7 @@ const serverConfig = {
   availableEditors: ["vscode", "file-manager"] as readonly EditorId[],
   shellRevealInFileManager: true,
   shellRevealInFileManagerKind: "xdg-open",
-  environment: { platform: { os: "linux" }, capabilities: {} },
+  environment: { platform: { os: "linux" }, capabilities: { threadPullRequests: true } },
 };
 
 function setup() {
@@ -246,42 +246,45 @@ it("removes host actions after revocation while keeping file preview and copying
   expect(state.openEditor).not.toHaveBeenCalled();
 });
 
-it.each(["link-to-thread"])("rechecks %s after a native context menu returns", async (action) => {
-  using _setup = setup();
-  state.pullRequests = action === "unlink-from-thread" ? [linkedPullRequest] : [];
-  const command = action === "link-to-thread" ? state.link : state.unlink;
-  let choose: (action: string) => void = () => {
-    throw new Error("Menu not opened");
-  };
-  state.choose.mockImplementationOnce(
-    () =>
-      new Promise<string>((resolve) => {
-        choose = resolve;
-      }),
-  );
-  await using screen = await renderMarkdown(`[Review](${linkedPullRequest.url})`);
-  await screen.openContextMenu();
-  expect(offeredActions()).toContain(action);
-  await act(async () => {
-    state.allowed = false;
-    choose(action);
-  });
-  expect(command).not.toHaveBeenCalled();
+it.each(["link-to-thread", "unlink-from-thread"])(
+  "rechecks %s after a native context menu returns",
+  async (action) => {
+    using _setup = setup();
+    state.pullRequests = action === "unlink-from-thread" ? [linkedPullRequest] : [];
+    const command = action === "link-to-thread" ? state.link : state.unlink;
+    let choose: (action: string) => void = () => {
+      throw new Error("Menu not opened");
+    };
+    state.choose.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          choose = resolve;
+        }),
+    );
+    await using screen = await renderMarkdown(`[Review](${linkedPullRequest.url})`);
+    await screen.openContextMenu();
+    expect(offeredActions()).toContain(action);
+    await act(async () => {
+      state.allowed = false;
+      choose(action);
+    });
+    expect(command).not.toHaveBeenCalled();
 
-  await setAllowed(true);
-  state.choose.mockResolvedValue(action);
-  await screen.openContextMenu();
-  await vi.waitFor(() =>
-    expect(command).toHaveBeenCalledExactlyOnceWith({
-      environmentId: threadRef.environmentId,
-      input: expect.objectContaining({
-        threadId: threadRef.threadId,
-        repository: "example/repo",
-        number: 42,
+    await setAllowed(true);
+    state.choose.mockResolvedValue(action);
+    await screen.openContextMenu();
+    await vi.waitFor(() =>
+      expect(command).toHaveBeenCalledExactlyOnceWith({
+        environmentId: threadRef.environmentId,
+        input: expect.objectContaining({
+          threadId: threadRef.threadId,
+          repository: "example/repo",
+          number: 42,
+        }),
       }),
-    }),
-  );
-});
+    );
+  },
+);
 
 it.each(["link-to-thread", "unlink-from-thread"])(
   "rechecks issue %s after a native context menu returns",

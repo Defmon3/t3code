@@ -1856,11 +1856,13 @@ it("shows an approval's characters that a screen would not draw, and the beginni
       onRespondToApproval={async () => {}}
     />,
   );
-  const [named, long, plain, cut] = [
+  const cards = [
     ...screen.container.querySelectorAll<HTMLElement>(
       '[role="group"][aria-label="Command approval"]',
     ),
   ];
+  expect(cards).toHaveLength(4);
+  const [named, , plain, cut] = cards;
   await expect.element(named!).toBeVisible();
   const detail = (card: HTMLElement) => card.querySelector('[data-approval-detail="complete"]')!;
 
@@ -1870,7 +1872,12 @@ it("shows an approval's characters that a screen would not draw, and the beginni
   expect(named!.textContent).not.toContain("Scroll to read");
 
   await expect
-    .element(page.elementLocator(long!).getByText("Scroll to read all of it."))
+    .element(
+      screen
+        .getByRole("group", { name: "Command approval" })
+        .nth(1)
+        .getByText("Scroll to read all of it."),
+    )
     .toBeVisible();
 
   expect(detail(plain!).textContent).toBe("git commit -m 'café 👩‍💻'\n\tgit push");
@@ -1878,14 +1885,10 @@ it("shows an approval's characters that a screen would not draw, and the beginni
 
   // Text past the limit is its beginning, a note of what is left out, and its end, which the
   // second box opens on. A run of named characters is one element in both.
-  await expect
-    .element(
-      page
-        .elementLocator(cut!)
-        .getByText("… 113,402 characters in the middle are not shown. The text ends with:"),
-    )
-    .toBeVisible();
   const beginning = cut!.querySelector('[data-approval-detail="cut"]')!;
+  expect(beginning.nextElementSibling?.textContent).toBe(
+    `… ${(113_402).toLocaleString()} characters in the middle are not shown. The text ends with:`,
+  );
   expect(beginning.querySelectorAll("span")).toHaveLength(2_000);
   expect(beginning.textContent).toBe(`echo first${"a\\r\\r".repeat(2_000)}a`);
   const end = cut!.querySelector('[data-approval-detail="end"]')!;
@@ -1894,7 +1897,12 @@ it("shows an approval's characters that a screen would not draw, and the beginni
   expect(end.scrollTop).toBeGreaterThan(0);
   expect(end.scrollTop + end.clientHeight).toBeGreaterThanOrEqual(end.scrollHeight - 1);
   await expect
-    .element(page.elementLocator(cut!).getByText("Scroll each part to read all of it."))
+    .element(
+      screen
+        .getByRole("group", { name: "Command approval" })
+        .nth(3)
+        .getByText("Scroll each part to read all of it."),
+    )
     .toBeVisible();
   expect(cut!.textContent).not.toContain("Scroll to read");
 });
@@ -2083,7 +2091,9 @@ it("keeps concurrent approvals actionable outside collapsed work and restores se
   expect(onRespondToApproval).toHaveBeenLastCalledWith(appRequest, "acceptAlways");
   await click(screen.buttons("More approval options")[0]!);
   await expect.element(page.getByRole("menuitem", { name: "Cancel", exact: true })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Always allow this session" }).click();
+  await page.getByRole("menuitem", { name: "Cancel", exact: true }).click();
+  expect(onRespondToApproval).toHaveBeenLastCalledWith(commandRequest, "cancel");
+  await click(screen.button("Always allow this session"));
   expect(onRespondToApproval).toHaveBeenLastCalledWith(commandRequest, "acceptForSession");
   await click(screen.button("Decline"));
   expect(onRespondToApproval).toHaveBeenLastCalledWith(commandRequest, "decline");
@@ -2117,9 +2127,7 @@ it("keeps concurrent approvals actionable outside collapsed work and restores se
       pendingApprovals: [{ ...approvals[0]!, detail: "" }],
     }),
   );
-  await expect
-    .element(screen.getByLabelText("Command", { exact: true }))
-    .toHaveTextContent("Command approval");
+  await expect.element(screen.getByLabelText("Command", { exact: true })).toHaveTextContent("");
   await screen.rerender(ui({ canOperateThread: false }));
   await expect.element(screen.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
   await vi.waitFor(() =>

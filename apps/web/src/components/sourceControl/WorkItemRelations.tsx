@@ -36,12 +36,13 @@ interface Props {
   readonly item: WorkItemLinkKey;
   readonly source: WorkItemTaskSourceRef;
   readonly reported?: ReadonlyArray<Item> | undefined;
+  readonly reportedTruncated?: boolean | undefined;
 }
 
 export function WorkItemRelations(props: Props) {
   const supported =
     useServerConfigs().get(props.environmentId)?.environment.capabilities.workItemLinks === true;
-  if (!supported && !props.reported?.length) return null;
+  if (!supported && props.reported === undefined && !props.reportedTruncated) return null;
   return (
     <Relations key={`${props.environmentId}:${props.item.url}`} {...props} supported={supported} />
   );
@@ -52,12 +53,14 @@ function Relations({
   panelRef,
   item,
   source,
-  reported = [],
+  reported: reportedItems,
+  reportedTruncated,
   supported,
 }: Props & {
   readonly supported: boolean;
 }) {
   const gt = useGT();
+  const reported = reportedItems ?? [];
   const sourceKey = normalizeWorkItemLinkKey({ provider: item.provider, url: item.url });
   const saved = useEnvironmentQuery(
     supported ? workItemLinks.list({ environmentId, input: { source: sourceKey } }) : null,
@@ -199,6 +202,20 @@ function Relations({
         .map((entry) => (
           <div key={entry.url}>{openItem(entry, "issue")}</div>
         ))}
+      {reportedTruncated ? (
+        <p className="text-xs text-muted-foreground">
+          {reported.length > 0
+            ? gt`The linked issue list may be incomplete.`
+            : gt`Linked issues could not be read from the host.`}
+        </p>
+      ) : !issueSource &&
+        reportedItems !== undefined &&
+        reported.length === 0 &&
+        rows.length === 0 &&
+        !saved.isPending &&
+        saved.error === null ? (
+        <p className="text-xs text-muted-foreground">{gt`This change mentions no issue.`}</p>
+      ) : null}
       {saved.data?.truncated ? (
         <p className="text-xs text-muted-foreground">{gt`More saved links are available.`}</p>
       ) : null}

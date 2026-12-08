@@ -110,6 +110,7 @@ import { useClosedViewStore } from "../closedViewStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "../state/server";
 import {
+  ISSUES_PANEL_REF,
   PULL_REQUESTS_PANEL_REF,
   issueSurfaceId,
   pullRequestSurfaceId,
@@ -117,6 +118,7 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
+import { writeIssueListPreferences } from "./issue/issueListPreferences";
 import { writePullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 import { ReopenClosedViewShortcut } from "./ReopenClosedViewShortcut";
 
@@ -242,7 +244,10 @@ describe("root reopen shortcut", () => {
     async (kind, shellStatus) => {
       setup();
       state.shellStatus = shellStatus;
-      const issuesRef = { environmentId: "remote", threadId: "issues-panel" } as ScopedThreadRef;
+      using _cleanup = {
+        [Symbol.dispose]: () => window.localStorage.removeItem("t3.issues.preferences"),
+      };
+      writeIssueListPreferences({ who: "assigned", status: "closed", q: "bug" });
       const target = { projectId: "project-1", repository: "owner/repo", number: 42 };
       const issueTarget = {
         projectId: target.projectId,
@@ -264,29 +269,27 @@ describe("root reopen shortcut", () => {
         threadRef: ref,
         surface: { kind: "diff", id: "diff" },
       });
-      store.remember({ kind: "panel-tab", threadRef: issuesRef, surface });
+      store.remember({ kind: "panel-tab", threadRef: ISSUES_PANEL_REF, surface });
       await using _view = await renderShortcut();
       await act(() => {
         press();
       });
       expect(
-        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, issuesRef),
+        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ISSUES_PANEL_REF),
       ).toMatchObject({ isOpen: true, activeSurfaceId: surface.id });
       expect(state.navigate).toHaveBeenCalledOnce();
       const [navigation] = state.navigate.mock.calls[0]!;
       expect(navigation.to).toBe("/issues");
-      expect(
-        navigation.search({ involvement: "reviewing", state: "merged", q: "bug", number: 7 }),
-      ).toEqual({
-        involvement: "all",
-        state: "open",
+      expect(navigation.search).toEqual({
+        who: "assigned",
+        status: "closed",
         q: "bug",
         ...(kind === "issue"
           ? {
-              repository: "owner/repo",
-              number: 42,
               selectedProjectId: "project-1",
-              selectedProvider: "github",
+              tracker: "github",
+              scope: "owner/repo",
+              key: "42",
             }
           : {}),
       });
