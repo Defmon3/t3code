@@ -70,6 +70,20 @@ import ForkHistoryMembership from "./Migrations/116_ForkHistoryMembership.ts";
 import WorkflowMailSender from "./Migrations/117_WorkflowMailSender.ts";
 import WorkflowPools from "./Migrations/118_WorkflowPools.ts";
 import WorkflowRunSubject from "./Migrations/119_WorkflowRunSubject.ts";
+import PeerLinkReachabilityErrors from "./Migrations/120_PeerLinkReachabilityErrors.ts";
+import AgentFeedbackErrorCode from "./Migrations/121_AgentFeedbackErrorCode.ts";
+import WorkflowOpenedRunReceipts from "./Migrations/122_WorkflowOpenedRunReceipts.ts";
+import WorkflowRunTagIndex from "./Migrations/123_WorkflowRunTagIndex.ts";
+import PullRequestThreadIndex from "./Migrations/124_PullRequestThreadIndex.ts";
+import WorkflowRunReferenceLookup from "./Migrations/125_WorkflowRunReferenceLookup.ts";
+import ScheduledTaskPendingOutcome from "./Migrations/126_ScheduledTaskPendingOutcome.ts";
+import ScheduledRunPromptIndex from "./Migrations/127_ScheduledRunPromptIndex.ts";
+import RunRestartContinuationIndex from "./Migrations/128_RunRestartContinuationIndex.ts";
+import PendingSettleScripts from "./Migrations/129_PendingSettleScripts.ts";
+import CleanMessageSearchIndex from "./Migrations/130_CleanMessageSearchIndex.ts";
+import WorkflowRunResultPreviews from "./Migrations/131_WorkflowRunResultPreviews.ts";
+import DropCommandReceiptSequenceIndex from "./Migrations/132_DropCommandReceiptSequenceIndex.ts";
+import StripStoredToolOutputImageBytes from "./Migrations/133_StripStoredToolOutputImageBytes.ts";
 import { reconciledV2PreviewHistory } from "./reconcileV2PreviewMigration.ts";
 
 const seedPreview = Effect.gen(function* () {
@@ -148,6 +162,20 @@ const nightlyMigrations = [
   ["WorkflowMailSender", WorkflowMailSender],
   ["WorkflowPools", WorkflowPools],
   ["WorkflowRunSubject", WorkflowRunSubject],
+  ["PeerLinkReachabilityErrors", PeerLinkReachabilityErrors],
+  ["AgentFeedbackErrorCode", AgentFeedbackErrorCode],
+  ["WorkflowOpenedRunReceipts", WorkflowOpenedRunReceipts],
+  ["WorkflowRunTagIndex", WorkflowRunTagIndex],
+  ["PullRequestThreadIndex", PullRequestThreadIndex],
+  ["WorkflowRunReferenceLookup", WorkflowRunReferenceLookup],
+  ["ScheduledTaskPendingOutcome", ScheduledTaskPendingOutcome],
+  ["ScheduledRunPromptIndex", ScheduledRunPromptIndex],
+  ["RunRestartContinuationIndex", RunRestartContinuationIndex],
+  ["PendingSettleScripts", PendingSettleScripts],
+  ["CleanMessageSearchIndex", CleanMessageSearchIndex],
+  ["WorkflowRunResultPreviews", WorkflowRunResultPreviews],
+  ["DropCommandReceiptSequenceIndex", DropCommandReceiptSequenceIndex],
+  ["StripStoredToolOutputImageBytes", StripStoredToolOutputImageBytes],
 ] as const;
 
 const expectedWorkItemLink = (issueUrl: string, pullRequestUrl: string) => ({
@@ -164,7 +192,7 @@ const expectedWorkItemLink = (issueUrl: string, pullRequestUrl: string) => ({
 
 describe("V2 preview upgrade", () => {
   it.effect.each([
-    2, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 45, 46, 59,
+    2, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 45, 46, 59, 73,
   ])("rebases a valid nightly migration prefix of length %s", (prefixLength) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -222,7 +250,7 @@ describe("V2 preview upgrade", () => {
   );
 
   it.effect.each([
-    70, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 108, 109, 110,
+    70, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 108, 109, 110, 124,
   ])("appends nightly migrations without rewriting fork history through %s", (installedId) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

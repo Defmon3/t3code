@@ -74,12 +74,12 @@ export default function RepositoryPanel(props: RepositoryPanelProps) {
   return (
     <section
       className="flex size-full min-h-0 min-w-0 flex-col bg-background"
-      aria-label={gt("Git History")}
+      aria-label={gt`Git History`}
     >
       <div
         className="flex shrink-0 gap-1 border-b border-border/70 px-3 py-1.5"
         role="tablist"
-        aria-label={gt("Git History views")}
+        aria-label={gt`Git History views`}
       >
         {views.map((view, index) => (
           <Button
@@ -97,11 +97,7 @@ export default function RepositoryPanel(props: RepositoryPanelProps) {
             onClick={() => props.onViewChange(view)}
             onKeyDown={(event) => move(event, view)}
           >
-            {view === "history"
-              ? gt("History")
-              : view === "issues"
-                ? gt("Issues")
-                : gt("Pull requests")}
+            {view === "history" ? gt`History` : view === "issues" ? gt`Issues` : gt`Pull requests`}
           </Button>
         ))}
       </div>
@@ -151,8 +147,8 @@ export default function RepositoryPanel(props: RepositoryPanelProps) {
             ) : (
               <div className="flex size-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
                 {props.issuesAvailable
-                  ? gt("Open a project thread to browse issues.")
-                  : gt("Update the environment server to browse issues.")}
+                  ? gt`Open a project thread to browse issues.`
+                  : gt`Update the environment server to browse issues.`}
               </div>
             )}
           </div>
@@ -194,7 +190,7 @@ function RepositoryIssues({
       <Activity mode={selected === null ? "visible" : "hidden"}>
         <div className="flex h-full min-h-0 flex-col gap-2 p-2">
           <Input
-            aria-label={gt("Search issues")}
+            aria-label={gt`Search issues`}
             value={query}
             maxLength={200}
             onChange={(event) => setQuery(event.target.value)}
@@ -215,7 +211,7 @@ function RepositoryIssues({
         <div className="flex h-full min-h-0 flex-col">
           <div className="p-2">
             <Button size="xs" variant="ghost" onClick={() => select(null)}>
-              {gt("Back to issues")}
+              {gt`Back to issues`}
             </Button>
           </div>
           <IssueDetailPanel
@@ -285,13 +281,13 @@ function RepositoryIssueList({
             <p key={error}>{error}</p>
           ))}
           <Button size="xs" variant="ghost" onClick={list.retry}>
-            {gt("Retry")}
+            {gt`Retry`}
           </Button>
         </div>
       ) : null}
-      {list.isPending && !page?.entries.length ? <p role="status">{gt("Loading issues")}</p> : null}
+      {list.isPending && !page?.entries.length ? <p role="status">{gt`Loading issues`}</p> : null}
       {!list.isPending && errors.length === 0 && !page?.entries.length ? (
-        <p>{gt("No issues found")}</p>
+        <p>{gt`No issues found`}</p>
       ) : null}
       {page?.entries.map((entry) => (
         <IssueRow
@@ -305,7 +301,7 @@ function RepositoryIssueList({
       ))}
       {canLoadMore ? (
         <Button size="xs" variant="outline" disabled={loadingMore} onClick={() => void loadMore()}>
-          {loadingMore ? gt("Loading issues") : gt("Load more")}
+          {loadingMore ? gt`Loading issues` : gt`Load more`}
         </Button>
       ) : null}
     </div>

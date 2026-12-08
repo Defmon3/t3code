@@ -63,10 +63,7 @@ function CommitFilesTree(props: {
                 className="flex h-6 w-full min-w-0 items-center gap-1.5 rounded pr-1 text-left text-2xs hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
                 onClick={() => props.onShowDiff(file.path)}
 
-                aria-label={gt("{status} {path}; show diff", {
-                  status: m(FILE_STATUS_LABELS[file.status]),
-                  path: file.path,
-                })}
+                aria-label={gt`${{ status: m(FILE_STATUS_LABELS[file.status]) }} ${{ path: file.path }}; show diff`}
               >
                 <span
                   className={cn(
@@ -87,10 +84,7 @@ function CommitFilesTree(props: {
             }
           />
           <TooltipPopup>
-            {gt("{status} {path}; show diff", {
-              status: m(FILE_STATUS_LABELS[file.status]),
-              path: file.path,
-            })}
+            {gt`${{ status: m(FILE_STATUS_LABELS[file.status]) }} ${{ path: file.path }}; show diff`}
           </TooltipPopup>
         </Tooltip>
       )}
@@ -187,7 +181,7 @@ export function CommitDetailsPane(props: {
                   type="button"
                   className="font-mono text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
                   onClick={() => copyToClipboard(details.hash, undefined)}
-                  aria-label={gt("Copy commit hash {hash}", { hash: details.hash })}
+                  aria-label={gt`Copy commit hash ${{ hash: details.hash }}`}
                 >
                   {isCopied ? (
                     <CheckIcon className="inline size-3 text-success-foreground" />
@@ -199,8 +193,8 @@ export function CommitDetailsPane(props: {
             />
             <TooltipPopup>
               {isCopied
-                ? gt("Commit hash copied")
-                : gt("Copy full commit hash {hash}", { hash: details.hash })}
+                ? gt`Commit hash copied`
+                : gt`Copy full commit hash ${{ hash: details.hash }}`}
             </TooltipPopup>
           </Tooltip>
         </div>
@@ -218,8 +212,8 @@ export function CommitDetailsPane(props: {
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 px-3 py-2 text-2xs font-medium">
           <span>
             {props.files.length === 1
-              ? gt("1 loaded changed file")
-              : gt("{count} loaded changed files", { count: props.files.length })}
+              ? gt`1 loaded changed file`
+              : gt`${{ count: props.files.length }} loaded changed files`}
           </span>
           <Button size="xs" variant="outline" onClick={() => props.onShowDiff(details.hash)}>
             <FileDiffIcon className="size-3" /> <T>View all changes</T>
@@ -242,7 +236,7 @@ export function CommitDetailsPane(props: {
               onClick={props.onLoadMoreFiles}
               disabled={props.filesLoading}
             >
-              {props.filesLoading ? gt("Loading more…") : gt("Load more")}
+              {props.filesLoading ? gt`Loading more…` : gt`Load more`}
             </Button>
           ) : null}
           {props.filesCapped ? (
@@ -265,7 +259,7 @@ export function CommitDetailsPane(props: {
                     type="button"
                     className="max-w-full truncate text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
                     onClick={() => copyToClipboard(details.hash, undefined)}
-                    aria-label={gt("Copy commit hash {hash}", { hash: details.hash })}
+                    aria-label={gt`Copy commit hash ${{ hash: details.hash }}`}
                   >
                     {details.hash}
                   </button>
@@ -273,8 +267,8 @@ export function CommitDetailsPane(props: {
               />
               <TooltipPopup>
                 {isCopied
-                  ? gt("Commit hash copied")
-                  : gt("Copy full commit hash {hash}", { hash: details.hash })}
+                  ? gt`Commit hash copied`
+                  : gt`Copy full commit hash ${{ hash: details.hash }}`}
               </TooltipPopup>
             </Tooltip>
           </dd>
@@ -290,7 +284,7 @@ export function CommitDetailsPane(props: {
             <T>Parents</T>
           </dt>
           <dd className="truncate font-mono text-foreground">
-            {details.parentHashes.map((hash) => hash.slice(0, 8)).join(", ") || gt("None")}
+            {details.parentHashes.map((hash) => hash.slice(0, 8)).join(", ") || gt`None`}
           </dd>
         </dl>
         {details.body.trim().length > 0 ? (
@@ -300,7 +294,7 @@ export function CommitDetailsPane(props: {
         ) : null}
       </div>
       <span className="sr-only" aria-live="polite">
-        {isCopied ? gt("Copied commit hash {hash}", { hash: details.hash }) : ""}
+        {isCopied ? gt`Copied commit hash ${{ hash: details.hash }}` : ""}
       </span>
     </aside>
   );

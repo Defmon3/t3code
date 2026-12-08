@@ -72,7 +72,7 @@ interface Command {
   readonly cwd?: string | undefined;
   readonly env: NodeJS.ProcessEnv;
   readonly shell: boolean;
-  readonly stdin?: string | undefined;
+  readonly stdin?: string | Uint8Array | undefined;
   readonly maxOutputBytes: number;
   readonly outputMode: "error" | "truncate";
   readonly forceKillAfterMs?: number | undefined;

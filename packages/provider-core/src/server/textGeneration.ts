@@ -9,6 +9,7 @@ import type {
   WorkItemMatchRelationship,
   ApprovalExplanationContent,
 } from "@t3tools/contracts";
+import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
@@ -58,6 +59,8 @@ export interface BranchNameGenerationInput {
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   modelSelection: ModelSelection;
   projectId?: ProjectId | null | undefined;
+  /** How long to wait for the model's answer once the provider is ready, not for it to start. */
+  responseTimeout?: `${number} ${Duration.Unit}` | undefined;
 }
 
 export interface BranchNameGenerationResult {

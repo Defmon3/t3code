@@ -55,7 +55,7 @@ export function useIssueLinking(
     linkedIssueFor,
     changeLink: async (threadRef: ScopedThreadRef, url: string, linked: boolean) => {
       const ref = target(threadRef, url)?.ref;
-      if (ref === undefined) throw new Error(gt("This issue is unavailable in this environment."));
+      if (ref === undefined) throw new Error(gt`This issue is unavailable in this environment.`);
       if (!linked) {
         const existing = linkedIssueFor(threadRef, url);
         if (existing === null) return;

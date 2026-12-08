@@ -69,6 +69,7 @@ const registeredProjectsLayer = Layer.mergeAll(
               captureHeadCheckpoint: () => Effect.die("unused"),
               hasCheckpointRef: () => Effect.die("unused"),
               copyCheckpointRef: () => Effect.die("unused"),
+              copyCheckpointRefIfUnchanged: () => Effect.die("unused"),
               restoreCheckpoint: () => Effect.die("unused"),
               diffCheckpoints: () => Effect.die("unused"),
               listAuthoredPaths: () => Effect.die("unused"),

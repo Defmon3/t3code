@@ -72,6 +72,20 @@ const NIGHTLY_MIGRATION_REBASE: ReadonlyArray<readonly [number, number, string]>
   [117, 122, "WorkflowMailSender"],
   [118, 123, "WorkflowPools"],
   [119, 124, "WorkflowRunSubject"],
+  [120, 125, "PeerLinkReachabilityErrors"],
+  [121, 126, "AgentFeedbackErrorCode"],
+  [122, 127, "WorkflowOpenedRunReceipts"],
+  [123, 128, "WorkflowRunTagIndex"],
+  [124, 129, "PullRequestThreadIndex"],
+  [125, 130, "WorkflowRunReferenceLookup"],
+  [126, 131, "ScheduledTaskPendingOutcome"],
+  [127, 132, "ScheduledRunPromptIndex"],
+  [128, 133, "RunRestartContinuationIndex"],
+  [129, 134, "PendingSettleScripts"],
+  [130, 135, "CleanMessageSearchIndex"],
+  [131, 136, "WorkflowRunResultPreviews"],
+  [132, 137, "DropCommandReceiptSequenceIndex"],
+  [133, 138, "StripStoredToolOutputImageBytes"],
 ];
 
 const CUSTOM_MIGRATIONS = [

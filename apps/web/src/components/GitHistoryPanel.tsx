@@ -298,7 +298,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
     if (AsyncResult.isSuccess(result)) {
       toastManager.add({
         type: "success",
-        title: gt("Git {action} completed", { action: request.input.action }),
+        title: gt`Git ${{ action: request.input.action }} completed`,
       });
       return;
     }
@@ -320,7 +320,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
     }
     toastManager.add({
       type: "error",
-      title: gt("Git {action} failed", { action: request.input.action }),
+      title: gt`Git ${{ action: request.input.action }} failed`,
       description: error,
     });
   };
@@ -623,7 +623,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
     <section
       ref={panelRef}
       className="@container/history-list flex size-full min-h-0 min-w-0 flex-col bg-background"
-      aria-label={gt("Git history")}
+      aria-label={gt`Git history`}
     >
       <header
         className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2"
@@ -633,10 +633,10 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
           <Badge
             variant="outline"
             className="w-full min-w-0 max-w-64"
-            title={selectedRevision?.label ?? gt("All refs")}
+            title={selectedRevision?.label ?? gt`All refs`}
           >
             <GitBranchIcon className="size-3 shrink-0 text-muted-foreground" />
-            <span className="truncate">{selectedRevision?.label ?? gt("All refs")}</span>
+            <span className="truncate">{selectedRevision?.label ?? gt`All refs`}</span>
           </Badge>
           {history.length > 0 ? (
             <span className="hidden text-2xs tabular-nums text-muted-foreground min-[440px]:inline">
@@ -655,7 +655,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
               aria-expanded={mobilePane === "refs"}
               className="shrink-0"
             >
-              <GitBranchIcon className="size-3.5" /> {gt("Branches")}
+              <GitBranchIcon className="size-3.5" /> {gt`Branches`}
             </Button>
             <Button
               ref={detailsButtonRef}
@@ -667,7 +667,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
               aria-expanded={mobilePane === "details"}
               className="shrink-0"
             >
-              <FileIcon className="size-3.5" /> {gt("Details")}
+              <FileIcon className="size-3.5" /> {gt`Details`}
             </Button>
           </>
         ) : null}
@@ -676,7 +676,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
           size="icon-xs"
           onClick={refresh}
           disabled={isPending}
-          aria-label={gt("Refresh Git history")}
+          aria-label={gt`Refresh Git history`}
           className="shrink-0"
         >
           <RefreshCwIcon className={cn("size-3.5", isPending && "animate-spin")} />
@@ -725,13 +725,13 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
               <>
                 <p className="text-xs text-destructive">{refSelectionError}</p>
                 <Button size="sm" variant="outline" onClick={onRetryRefs}>
-                  {gt("Retry refs")}
+                  {gt`Retry refs`}
                 </Button>
               </>
             ) : (
               <div className="flex items-center text-xs text-muted-foreground">
                 <RefreshCwIcon className="mr-2 size-3.5 animate-spin" />
-                <span>{gt("Loading history…")}</span>
+                <span>{gt`Loading history…`}</span>
               </div>
             )}
           </div>
@@ -740,23 +740,23 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           <p className="text-xs text-destructive">{error}</p>
           <Button size="sm" variant="outline" onClick={refresh}>
-            {gt("Retry")}
+            {gt`Retry`}
           </Button>
         </div>
       ) : refPaginationError && history.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           <p className="text-xs text-destructive">{refPaginationError}</p>
           <Button size="sm" variant="outline" onClick={onRetryRefs}>
-            {gt("Retry refs")}
+            {gt`Retry refs`}
           </Button>
         </div>
       ) : !isRepo ? (
         <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs text-muted-foreground">
-          {gt("This folder is not a Git repository.")}
+          {gt`This folder is not a Git repository.`}
         </div>
       ) : history.length === 0 ? (
         <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-xs text-muted-foreground">
-          {gt("This repository has no commits yet.")}
+          {gt`This repository has no commits yet.`}
         </div>
       ) : (
         <div className="relative flex min-h-0 flex-1">
@@ -774,7 +774,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
           ) : null}
           {isWideLayout ? (
             <PaneResizeHandle
-              label={gt("Resize branches pane")}
+              label={gt`Resize branches pane`}
               value={refsPaneWidth}
               min={REFS_PANE_MIN_WIDTH}
               max={REFS_PANE_MAX_WIDTH}
@@ -815,8 +815,8 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
                     event.preventDefault();
                     setFilter("");
                   }}
-                  placeholder={gt("Text or hash")}
-                  aria-label={gt("Filter Git history")}
+                  placeholder={gt`Text or hash`}
+                  aria-label={gt`Filter Git history`}
                 />
                 {filter.length > 0 ? (
                   <Button
@@ -824,7 +824,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
                     size="icon-xs"
                     variant="ghost-muted"
                     className="absolute top-1/2 right-3 -translate-y-1/2"
-                    aria-label={gt("Clear Git history search")}
+                    aria-label={gt`Clear Git history search`}
                     onClick={() => {
                       setFilter("");
                       searchInputRef.current?.focus();
@@ -838,24 +838,24 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
                 <div className="flex shrink-0 items-center justify-between gap-3 border-b border-destructive/30 bg-destructive/5 px-3 py-1.5 text-2xs text-destructive">
                   <span className="truncate">{error}</span>
                   <Button size="xs" variant="ghost" className="shrink-0" onClick={refresh}>
-                    {gt("Retry")}
+                    {gt`Retry`}
                   </Button>
                 </div>
               ) : null}
               <div className="flex h-7 shrink-0 items-center border-b border-border/70 bg-muted/20 text-3xs font-medium text-muted-foreground">
                 <div className="shrink-0" style={{ width: graphColumnWidth(laneCount) }} />
                 <div className="grid min-w-0 flex-1 grid-cols-[minmax(10rem,1fr)_minmax(0,2fr)_minmax(5rem,7rem)_8.5rem_5rem] gap-x-3 pr-3 @max-[720px]:grid-cols-[minmax(10rem,1fr)_5rem]">
-                  <span>{gt("Subject")}</span>
+                  <span>{gt`Subject`}</span>
                   <span className="@max-[720px]:hidden" />
-                  <span className="@max-[720px]:hidden">{gt("Author")}</span>
-                  <span className="@max-[720px]:hidden">{gt("Date")}</span>
-                  <span>{gt("Hash")}</span>
+                  <span className="@max-[720px]:hidden">{gt`Author`}</span>
+                  <span className="@max-[720px]:hidden">{gt`Date`}</span>
+                  <span>{gt`Hash`}</span>
                 </div>
               </div>
               {filteredRows.length === 0 ? (
                 <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-xs text-muted-foreground">
                   <span className={error ? "text-destructive" : undefined}>
-                    {error ?? gt("No loaded commits match this filter.")}
+                    {error ?? gt`No loaded commits match this filter.`}
                   </span>
                   {error || hasMore ? (
                     <Button
@@ -865,10 +865,10 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
                       disabled={isFetchingNextPage}
                     >
                       {isFetchingNextPage
-                        ? gt("Searching older commits…")
+                        ? gt`Searching older commits…`
                         : error
-                          ? gt("Retry older commits")
-                          : gt("Search older commits")}
+                          ? gt`Retry older commits`
+                          : gt`Search older commits`}
                     </Button>
                   ) : null}
                 </div>
@@ -902,7 +902,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
                     onClick={loadNext}
                     disabled={isFetchingNextPage}
                   >
-                    {isFetchingNextPage ? gt("Loading more…") : gt("Load more")}
+                    {isFetchingNextPage ? gt`Loading more…` : gt`Load more`}
                   </Button>
                 </div>
               ) : null}
@@ -910,7 +910,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
           </div>
           {isWideLayout ? (
             <PaneResizeHandle
-              label={gt("Resize commit details pane")}
+              label={gt`Resize commit details pane`}
               value={detailsPaneWidth}
               min={DETAILS_PANE_MIN_WIDTH}
               max={DETAILS_PANE_MAX_WIDTH}
@@ -964,7 +964,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
       {!isWideLayout && mobilePane === "refs" ? (
         <Sheet open onOpenChange={(open) => !open && setMobilePane(null)}>
           <SheetPopup side="left" showCloseButton={false} className="w-full max-w-none">
-            <SheetTitle className="sr-only">{gt("Branches and tags")}</SheetTitle>
+            <SheetTitle className="sr-only">{gt`Branches and tags`}</SheetTitle>
             <GitRefsPane
               id="git-history-refs-panel"
               className="!w-full !min-w-0 !max-w-none !flex-1 !border-r-0 !bg-background"
@@ -977,7 +977,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
       {!isWideLayout && mobilePane === "details" ? (
         <Sheet open onOpenChange={(open) => !open && setMobilePane(null)}>
           <SheetPopup side="right" showCloseButton className="w-full max-w-none">
-            <SheetTitle className="sr-only">{gt("Commit details")}</SheetTitle>
+            <SheetTitle className="sr-only">{gt`Commit details`}</SheetTitle>
             <CommitDetailsPane
               id="git-history-details-panel"
               className="!w-full !min-w-0 !max-w-none !flex-1 !border-l-0"
@@ -1007,20 +1007,15 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>{gt("Push to default branch?")}</AlertDialogTitle>
+            <AlertDialogTitle>{gt`Push to default branch?`}</AlertDialogTitle>
             <AlertDialogDescription>
               {defaultBranchPushConfirmation
-                ? gt("Push {ref} to {upstream}.", {
-                    ref: defaultBranchPushConfirmation.input.refName,
-                    upstream: defaultBranchPushConfirmation.upstreamName,
-                  })
+                ? gt`Push ${{ ref: defaultBranchPushConfirmation.input.refName }} to ${{ upstream: defaultBranchPushConfirmation.upstreamName }}.`
                 : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              {gt("Cancel")}
-            </AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" />}>{gt`Cancel`}</AlertDialogClose>
             <Button
               onClick={() => {
                 if (
@@ -1033,7 +1028,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
                 setDefaultBranchPushConfirmation(null);
               }}
             >
-              {gt("Push")}
+              {gt`Push`}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -1046,15 +1041,13 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>{gt("Git sync needs resolution")}</AlertDialogTitle>
+            <AlertDialogTitle>{gt`Git sync needs resolution`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {gt("Open a draft task for an agent to resolve this Git conflict.")}
+              {gt`Open a draft task for an agent to resolve this Git conflict.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              {gt("Cancel")}
-            </AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" />}>{gt`Cancel`}</AlertDialogClose>
             <Button
               onClick={() => {
                 if (solvePrompt) props.onSolveGitSync?.(solvePrompt);
@@ -1062,7 +1055,7 @@ function GitHistoryPanelContent(props: GitHistoryPanelProps) {
               }}
             >
               <HammerIcon className="size-3.5" />
-              {gt("Solve")}
+              {gt`Solve`}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

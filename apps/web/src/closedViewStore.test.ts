@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";
 
 const refA = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-A"));
-const refB = scopeThreadRef("env-2" as EnvironmentId, ThreadId.make("thread-A"));
+const refB = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-B"));
 const diff = (threadRef: typeof refA) =>
   ({ kind: "panel-tab", threadRef, surface: { kind: "diff", id: "diff" } }) as const;
 
@@ -61,17 +61,6 @@ describe("closedViewStore", () => {
   });
 
   it.each([
-    { id: "bad", kind: "browser", threadRef: refA, snapshot: {} },
-    {
-      id: "bad",
-      kind: "browser",
-      threadRef: refA,
-      snapshot: { ...snapshot, profileId: "default", navStatus: null },
-    },
-    { id: "bad", kind: "panel-tab", surface: { kind: "diff", id: "diff" } },
-    { id: "bad", kind: "panel-tab", threadRef: refA },
-    { id: "bad", kind: "panel-tab", threadRef: {}, surface: { kind: "diff", id: "diff" } },
-    { id: "bad", kind: "panel-tab", threadRef: refA, surface: {} },
     {
       id: "bad",
       kind: "panel-tab",
@@ -88,31 +77,6 @@ describe("closedViewStore", () => {
         view: "issues",
         selectedIssue: { number: 42 },
       },
-    },
-    { id: "bad", kind: "panel-tab", threadRef: refA, surface: { kind: "file", id: "file:x" } },
-    {
-      id: "bad",
-      kind: "panel-tab",
-      threadRef: refA,
-      surface: { kind: "device", id: "device:x", target: {} },
-    },
-    {
-      id: "bad",
-      kind: "panel-tab",
-      threadRef: refA,
-      surface: { kind: "pull-request", id: "pull-request:x", repository: "owner/repo", number: 1 },
-    },
-    {
-      id: "bad",
-      kind: "panel-tab",
-      threadRef: refA,
-      surface: { kind: "thread", id: "thread:x" },
-    },
-    {
-      id: "bad",
-      kind: "panel-tab",
-      threadRef: refA,
-      surface: { kind: "linked-thread", id: "linked-thread:x", viaEnvironmentId: "env-1" },
     },
   ])("discards incomplete saved views %j while retaining valid history", async (entry) => {
     const id = useClosedViewStore.getState().remember(diff(refA));

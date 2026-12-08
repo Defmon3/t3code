@@ -23,17 +23,15 @@ export function ApprovalExplanationSettings() {
       serverScoped
       settingKeys={["approvalExplanationApiKey"]}
       {...searchableSetting("approval-explanation-api-key")}
-      description={gt(
-        "Explains approval commands with Gemini 3.1 Flash Lite through Wonton. The API key is stored encrypted on the selected environment.",
-      )}
+      description={gt`Explains approval commands with Gemini 3.1 Flash Lite through Wonton. The API key is stored encrypted on the selected environment.`}
       control={
         environmentId ? (
           <ApprovalExplanationKeyForm key={environmentId} environmentId={environmentId} />
         ) : (
           <span className="text-sm text-muted-foreground">
             {scope.kind === "environment"
-              ? gt("Reconnect this environment to configure its key.")
-              : gt("Select one environment above to configure its key.")}
+              ? gt`Reconnect this environment to configure its key.`
+              : gt`Select one environment above to configure its key.`}
           </span>
         )
       }
@@ -72,7 +70,7 @@ function ApprovalExplanationKeyForm({ environmentId }: { readonly environmentId:
     <div className="flex w-full min-w-0 flex-col gap-2">
       <SecretInput
         size="sm"
-        aria-label={gt("Approval explanation API key")}
+        aria-label={gt`Approval explanation API key`}
         configured={configured}
         value={draft}
         disabled={!canConfigure || saving}
@@ -89,7 +87,7 @@ function ApprovalExplanationKeyForm({ environmentId }: { readonly environmentId:
       />
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
         <span className="mr-auto text-xs text-muted-foreground" role="status">
-          {saving ? gt("Saving…") : configured ? gt("Key saved") : gt("No key saved")}
+          {saving ? gt`Saving…` : configured ? gt`Key saved` : gt`No key saved`}
         </span>
         {configured ? (
           <Button
@@ -98,7 +96,7 @@ function ApprovalExplanationKeyForm({ environmentId }: { readonly environmentId:
             disabled={!canConfigure || saving}
             onClick={() => void save("")}
           >
-            {gt("Clear key")}
+            {gt`Clear key`}
           </Button>
         ) : null}
         <Button
@@ -106,16 +104,16 @@ function ApprovalExplanationKeyForm({ environmentId }: { readonly environmentId:
           disabled={!canConfigure || saving || !draft.trim()}
           onClick={() => void save(draft.trim())}
         >
-          {configured ? gt("Replace key") : gt("Save key")}
+          {configured ? gt`Replace key` : gt`Save key`}
         </Button>
       </div>
       {saveState === "failed" ? (
         <span role="alert" className="text-xs text-destructive">
-          {gt("Key not saved. Your entry is kept. Try again.")}
+          {gt`Key not saved. Your entry is kept. Try again.`}
         </span>
       ) : !canConfigure ? (
         <span className="text-xs text-muted-foreground">
-          {gt("This connection cannot change settings.")}
+          {gt`This connection cannot change settings.`}
         </span>
       ) : null}
     </div>

@@ -9,7 +9,7 @@ import { memo, useId, useState } from "react";
 import { ChevronDownIcon, EllipsisIcon, TriangleAlertIcon } from "lucide-react";
 import { type ProviderApprovalOption, type RuntimeRequestId } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { Button, InlineButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { composerFloatingLayerProps } from "./composerEventScope";
@@ -19,9 +19,9 @@ import {
   useClientSettingsHydrated,
 } from "../../hooks/useSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import type { Unresolved } from "~/i18n/messages";
 
 interface ComposerPendingApprovalActionsProps {
-  presentation?: "composer" | "inline";
   requestId: RuntimeRequestId;
   isResponding: boolean;
   canRespond: boolean;
@@ -41,21 +41,20 @@ interface ComposerPendingApprovalActionsProps {
 const DEFAULT_APPROVAL_OPTIONS = [
   {
     decision: "cancel",
-    label: msg("Cancel", { $context: "verb, response to an approval request" }),
+    label: msg({ context: "verb, response to an approval request" })`Cancel`,
   },
   {
     decision: "decline",
-    label: msg("Decline", { $context: "verb, response to an approval request" }),
+    label: msg({ context: "verb, response to an approval request" })`Decline`,
   },
   { decision: "acceptForSession", label: msg("Always allow this session") },
   {
     decision: "accept",
-    label: msg("Approve", { $context: "verb, response to an approval request" }),
+    label: msg({ context: "verb, response to an approval request" })`Approve`,
   },
-] satisfies ReadonlyArray<ProviderApprovalOption>;
+] satisfies ReadonlyArray<Unresolved<ProviderApprovalOption>>;
 
 export const ComposerPendingApprovalActions = memo(function ComposerPendingApprovalActions({
-  presentation = "composer",
   requestId,
   isResponding,
   canRespond,
@@ -63,7 +62,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   explanation,
   supportsTimedApproval = false,
   disabled = false,
-  options = DEFAULT_APPROVAL_OPTIONS,
+  options: providerOptions,
   onRespondToApproval,
   commandExpansion,
 }: ComposerPendingApprovalActionsProps) {
@@ -77,6 +76,9 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   const gt = useGT();
   const m = useMessages();
   // Provider options carry server-authored labels; only the built-in defaults are translated.
+  const options: ReadonlyArray<ProviderApprovalOption> =
+    providerOptions ??
+    DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const primaryOptions = options.filter(
     (option) =>
       option.decision === "decline" ||
@@ -109,8 +111,8 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           <Textarea
             size="sm"
             autoFocus={draft.status === "manual"}
-            aria-label={gt("Reason for rejection")}
-            placeholder={gt("Tell the agent what to change")}
+            aria-label={gt`Reason for rejection`}
+            placeholder={gt`Tell the agent what to change`}
             value={reason}
             disabled={responseDisabled}
             onChange={(event) => {
@@ -144,7 +146,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
               disabled={responseDisabled || !reason.trim()}
               onClick={() => void rejectWithReason()}
             >
-              {isResponding ? gt("Rejecting…") : gt("Reject with reason")}
+              {isResponding ? gt`Rejecting…` : gt`Reject with reason`}
             </Button>
           </span>
         </span>
@@ -157,7 +159,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           aria-controls={commandExpansion.detailId}
           onClick={commandExpansion.onToggle}
         >
-          {commandExpansion.expanded ? gt("Collapse") : gt("Expand")}
+          {commandExpansion.expanded ? gt`Collapse` : gt`Expand`}
         </Button>
       ) : null}
       {primaryOptions.map((option) => {
@@ -184,7 +186,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
                 <MenuTrigger
                   disabled={responseDisabled || !preferencesReady}
                   render={
-                    <Button size="icon-sm" variant="outline" aria-label={gt("Approval duration")} />
+                    <Button size="icon-sm" variant="outline" aria-label={gt`Approval duration`} />
                   }
                 >
                   <ChevronDownIcon />
@@ -219,43 +221,24 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
         const content = (
           <>
             {option.warning ? <TriangleAlertIcon className="size-3 shrink-0" /> : null}
-            <span
-              className={
-                presentation === "inline" ? "whitespace-normal" : "min-w-0 max-w-40 wrap-anywhere"
-              }
-            >
-              {m(option.label)}
-            </span>
+            <span>{option.label}</span>
           </>
         );
-        const button =
-          presentation === "inline" ? (
-            <InlineButton
-              key={option.decision}
-              tone={option.decision === "accept" ? "default" : "muted"}
-              disabled={responseDisabled}
-              aria-description={option.warning}
-              onClick={() => {
-                if (!responseDisabled) void onRespondToApproval(requestId, option.decision);
-              }}
-            >
-              {content}
-            </InlineButton>
-          ) : (
-            <Button
-              key={option.decision}
-              size="sm-multiline"
-              className="max-w-full"
-              variant={option.decision === "accept" ? "default" : "outline"}
-              disabled={responseDisabled}
-              aria-description={option.warning}
-              onClick={() => {
-                if (!responseDisabled) void onRespondToApproval(requestId, option.decision);
-              }}
-            >
-              {content}
-            </Button>
-          );
+        const button = (
+          <Button
+            key={option.decision}
+            size="sm-multiline"
+            className="max-w-full"
+            variant={option.decision === "accept" ? "default" : "outline"}
+            disabled={responseDisabled}
+            aria-description={option.warning}
+            onClick={() => {
+              if (!responseDisabled) void onRespondToApproval(requestId, option.decision);
+            }}
+          >
+            {content}
+          </Button>
+        );
         return option.warning ? (
           <SharedTooltipTrigger key={option.decision} render={button} label={option.warning} />
         ) : (
@@ -280,18 +263,10 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           <MenuTrigger
             disabled={responseDisabled}
             render={
-              presentation === "inline" ? (
-                <InlineButton tone="muted" aria-label={gt("More approval options")} />
-              ) : (
-                <Button size="icon-xs" variant="outline" aria-label={gt("More approval options")} />
-              )
+              <Button size="icon-sm" variant="outline" aria-label={gt`More approval options`} />
             }
           >
-            {presentation === "inline" ? (
-              gt("More", { $context: "button that opens more approval options" })
-            ) : (
-              <EllipsisIcon />
-            )}
+            <EllipsisIcon />
           </MenuTrigger>
           <MenuPopup {...composerFloatingLayerProps} side="top" align="end" width="content">
             {moreOptions.map((option) => {
@@ -305,9 +280,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
                   }}
                 >
                   {option.warning ? <TriangleAlertIcon className="size-3 text-warning" /> : null}
-                  <span className="min-w-0 whitespace-normal wrap-break-word">
-                    {m(option.label)}
-                  </span>
+                  <span className="min-w-0 whitespace-normal wrap-break-word">{option.label}</span>
                 </MenuItem>
               );
               return option.warning ? (

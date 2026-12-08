@@ -40,7 +40,7 @@ export function queryErrorMessage(
   const error = Cause.squash(cause);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : gt("Could not load Git history.");
+    : gt`Could not load Git history.`;
 }
 
 export function formatCommitDate(
@@ -54,20 +54,20 @@ export function formatCommitDate(
   const elapsedMs = now.valueOf() - date.valueOf();
   if (elapsedMs >= 0 && elapsedMs < 60 * 60 * 1_000) {
     const minutes = Math.max(1, Math.floor(elapsedMs / 60_000));
-    return minutes === 1 ? gt("1 minute ago") : gt("{minutes} minutes ago", { minutes });
+    return minutes === 1 ? gt`1 minute ago` : gt`${{ minutes }} minutes ago`;
   }
   const time = formatShortTimestamp(value, timestampFormat);
   const sameDay =
     date.getFullYear() === now.getFullYear() &&
     date.getMonth() === now.getMonth() &&
     date.getDate() === now.getDate();
-  if (sameDay) return gt("Today {time}", { time });
+  if (sameDay) return gt`Today ${{ time }}`;
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const isYesterday =
     date.getFullYear() === yesterday.getFullYear() &&
     date.getMonth() === yesterday.getMonth() &&
     date.getDate() === yesterday.getDate();
-  if (isYesterday) return gt("Yesterday {time}", { time });
+  if (isYesterday) return gt`Yesterday ${{ time }}`;
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${time}`;
 }
 
@@ -178,9 +178,7 @@ function CommitSubject({
             </a>
           }
         />
-        <TooltipPopup>
-          {gt("Open {reference} on repository host", { reference: part })}
-        </TooltipPopup>
+        <TooltipPopup>{gt`Open ${{ reference: part }} on repository host`}</TooltipPopup>
       </Tooltip>
     ) : (
       <span key={`${part}:${offset}`} className={className}>
@@ -300,10 +298,10 @@ export function CommitRow(props: {
   const gt = useGT();
   const authoredAtLabel = formatCommitDate(commit.authoredAt, props.timestampFormat, gt);
   const parentLabel = isMergeCommit
-    ? gt("{count}-parent merge commit.", { count: commit.parentHashes.length })
+    ? gt`${{ count: commit.parentHashes.length }}-parent merge commit.`
     : commit.parentHashes.length === 1
-      ? gt("One parent.")
-      : gt("Root commit.");
+      ? gt`One parent.`
+      : gt`Root commit.`;
   return (
     <div
       className={cn(
@@ -319,13 +317,9 @@ export function CommitRow(props: {
         onClick={() => props.onSelect(commit.hash)}
         aria-pressed={props.selected}
         aria-label={[
-          gt("{subject}. Author {author}, {date}.", {
-            subject: commit.subject || gt("No subject"),
-            author: commit.authorName,
-            date: authoredAtLabel,
-          }),
+          gt`${{ subject: commit.subject || gt`No subject` }}. Author ${{ author: commit.authorName }}, ${{ date: authoredAtLabel }}.`,
           parentLabel,
-          commit.refs.length > 0 ? gt("Refs: {refs}.", { refs: commit.refs.join(", ") }) : "",
+          commit.refs.length > 0 ? gt`Refs: ${{ refs: commit.refs.join(", ") }}.` : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -357,7 +351,7 @@ export function CommitRow(props: {
                           : {})}
                       />
                     ) : (
-                      gt("(no subject)")
+                      gt`(no subject)`
                     )}
                   </span>
                 }
@@ -375,9 +369,7 @@ export function CommitRow(props: {
                     </span>
                   }
                 />
-                <TooltipPopup>
-                  {gt("Pull request #{number}", { number: pullRequestNumber })}
-                </TooltipPopup>
+                <TooltipPopup>{gt`Pull request #${{ number: pullRequestNumber }}`}</TooltipPopup>
               </Tooltip>
             ) : null}
             {commit.refs.slice(0, 3).map((ref) => (
@@ -418,7 +410,7 @@ export function CommitRow(props: {
               type="button"
               className="relative z-20 flex w-20 shrink-0 items-center justify-center gap-1 font-mono text-3xs text-muted-foreground tabular-nums outline-none transition-colors hover:text-foreground focus-visible:bg-accent/60 focus-visible:text-foreground"
               onClick={() => copyToClipboard(commit.hash, undefined)}
-              aria-label={gt("Copy commit hash {hash}", { hash: commit.hash })}
+              aria-label={gt`Copy commit hash ${{ hash: commit.hash }}`}
             >
               {isCopied ? (
                 <>
@@ -432,13 +424,11 @@ export function CommitRow(props: {
           }
         />
         <TooltipPopup>
-          {isCopied
-            ? gt("Commit hash copied")
-            : gt("Copy full commit hash {hash}", { hash: commit.hash })}
+          {isCopied ? gt`Commit hash copied` : gt`Copy full commit hash ${{ hash: commit.hash }}`}
         </TooltipPopup>
       </Tooltip>
       <span className="sr-only" aria-live="polite">
-        {isCopied ? gt("Copied commit hash {hash}", { hash: commit.hash }) : ""}
+        {isCopied ? gt`Copied commit hash ${{ hash: commit.hash }}` : ""}
       </span>
     </div>
   );

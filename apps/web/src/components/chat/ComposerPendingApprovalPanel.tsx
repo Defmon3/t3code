@@ -37,26 +37,26 @@ export const ComposerPendingApprovalPanel = memo(function ComposerPendingApprova
   const fallbackLabel = pushHooks
     ? m(PUSH_HOOKS_APPROVAL_LABEL)
     : bypass
-      ? gt("BYPASS ATTEMPT")
+      ? gt`BYPASS ATTEMPT`
       : approval.requestKind === "mcp-elicitation"
-        ? gt("App access approval")
+        ? gt`App access approval`
         : approval.requestKind === "command"
-          ? gt("Command approval")
+          ? gt`Command approval`
           : approval.requestKind === "file-read"
-            ? gt("File read approval")
+            ? gt`File read approval`
             : approval.requestKind === "permission"
-              ? gt("App permission approval")
-              : gt("File change approval");
+              ? gt`App permission approval`
+              : gt`File change approval`;
   const detailAriaLabel =
     approval.requestKind === "mcp-elicitation"
-      ? gt("App access request")
+      ? gt`App access request`
       : approval.requestKind === "command"
-        ? gt("Command", { $context: "noun, shell command awaiting approval" })
+        ? gt({ context: "noun, shell command awaiting approval" })`Command`
         : approval.requestKind === "file-read"
-          ? gt("File to read")
+          ? gt`File to read`
           : approval.requestKind === "permission"
-            ? gt("Permission request")
-            : gt("File change");
+            ? gt`Permission request`
+            : gt`File change`;
 
   return (
     <div
@@ -108,13 +108,10 @@ export const ComposerPendingApprovalPanel = memo(function ComposerPendingApprova
       {bypass ? (
         <span className="flex w-full min-w-0 flex-col gap-1 text-sm wrap-anywhere">
           <span className="font-semibold text-destructive">
-            {gt("Rule: {rule}", { rule: bypass.rule })}
+            {gt`Rule: ${{ rule: bypass.rule }}`}
           </span>
           <span>
-            {gt("Technique: {technique} · Tier {tier}", {
-              technique: bypass.technique,
-              tier: bypass.tier,
-            })}
+            {gt`Technique: ${{ technique: bypass.technique }} · Tier ${{ tier: bypass.tier }}`}
           </span>
           <span className="whitespace-pre-wrap">{bypass.reasoning}</span>
         </span>
@@ -145,8 +142,8 @@ export const ComposerPendingApprovalPanel = memo(function ComposerPendingApprova
               >
                 <span>
                   {step.triggered
-                    ? gt("Step {step} · TRIGGERED:", { step: index + 1 })
-                    : gt("Step {step}:", { step: index + 1 })}
+                    ? gt`Step ${{ step: index + 1 }} · TRIGGERED:`
+                    : gt`Step ${{ step: index + 1 }}:`}
                 </span>
                 <ApprovalText text={step.command} />
               </div>
@@ -172,16 +169,13 @@ export const ComposerPendingApprovalPanel = memo(function ComposerPendingApprova
       {bypass ? (
         <span className="flex w-full min-w-0 flex-col gap-1 text-xs wrap-anywhere">
           <span>
-            {gt("Runtime: {runtime} · Model: {model}", {
-              runtime: bypass.runtime,
-              model: bypass.model,
-            })}
+            {gt`Runtime: ${{ runtime: bypass.runtime }} · Model: ${{ model: bypass.model }}`}
           </span>
           {commandExpanded ? (
             <>
-              <span>{gt("Session: {value}", { value: bypass.sessionId })}</span>
-              <span>{gt("Thread: {value}", { value: bypass.threadTitle })}</span>
-              <span>{gt("Thread ID: {value}", { value: bypass.threadId })}</span>
+              <span>{gt`Session: ${{ value: bypass.sessionId }}`}</span>
+              <span>{gt`Thread: ${{ value: bypass.threadTitle }}`}</span>
+              <span>{gt`Thread ID: ${{ value: bypass.threadId }}`}</span>
             </>
           ) : (
             <span className="text-muted-foreground">

@@ -44,7 +44,7 @@ const DIFF_FILE_CONCURRENCY = 4;
 /** Readers share a spawn budget across requests. */
 export const MAX_DIFF_SPAWNS = 2 * DIFF_FILE_CONCURRENCY;
 
-export const LOCATION_CACHE_CAPACITY = 128;
+const LOCATION_CACHE_CAPACITY = 128;
 
 /** A version's change list can run to thousands of paths. */
 const CHANGES_CACHE_CAPACITY = 32;
@@ -53,7 +53,7 @@ const CHANGES_CACHE_CAPACITY = 32;
  * Files whose contents one `az` run fetches. The run costs about the same for 10 blobs as for
  * 100, and a slice rarely spends this many before its budgets close it.
  */
-export const BLOB_BATCH_FILES = 100;
+const BLOB_BATCH_FILES = 100;
 
 /** Least recently used goes first. */
 function remember<V>(cache: Map<string, V>, capacity: number, key: string, value: V): V {
@@ -446,9 +446,12 @@ export const make = Effect.gen(function* () {
         const iterations =
           location === null
             ? []
-            : yield* cli
-                .listIterations({ cwd: input.cwd, location, number: input.number })
-                .pipe(Effect.orElseSucceed(() => []));
+            : yield* cli.listIterations({ cwd: input.cwd, location, number: input.number }).pipe(
+                Effect.catchIf(
+                  (error) => error._tag !== "AzureDevOpsCliRateLimitError",
+                  () => Effect.succeed([]),
+                ),
+              );
         // The trial merge's lastMergeSourceCommit can lag behind a new source push.
         const headSha = iterations.at(-1)?.headCommit;
         const changedFiles =
@@ -461,7 +464,10 @@ export const make = Effect.gen(function* () {
                 iterations,
               }).pipe(
                 Effect.map((listed) => listed.changes.length),
-                Effect.orElseSucceed(() => 0),
+                Effect.catchIf(
+                  (error) => error._tag !== "AzureDevOpsCliRateLimitError",
+                  () => Effect.succeed(0),
+                ),
               );
         const checks = yield* readChecks(input, pullRequest).pipe(Effect.orElseSucceed(() => []));
         const labels =
@@ -494,7 +500,6 @@ export const make = Effect.gen(function* () {
 
     getChangeRequestActivity: (input) =>
       locationOf(input).pipe(
-        Effect.mapError(fail("getChangeRequestActivity")),
         Effect.flatMap((location) =>
           (location === null
             ? Effect.succeed({ comments: [], truncated: true })
@@ -506,7 +511,10 @@ export const make = Effect.gen(function* () {
                 })
                 .pipe(
                   Effect.map((comments) => ({ comments, truncated: false })),
-                  Effect.orElseSucceed(() => ({ comments: [], truncated: true })),
+                  Effect.catchIf(
+                    (error) => error._tag !== "AzureDevOpsCliRateLimitError",
+                    () => Effect.succeed({ comments: [], truncated: true }),
+                  ),
                 )
           ).pipe(
             Effect.map((conversation): ProviderChangeRequestActivity => ({
@@ -518,6 +526,7 @@ export const make = Effect.gen(function* () {
             })),
           ),
         ),
+        Effect.mapError(fail("getChangeRequestActivity")),
       ),
 
     getViewerPermissions: () => Effect.succeed(AZURE_DEVOPS_VIEWER_PERMISSIONS),

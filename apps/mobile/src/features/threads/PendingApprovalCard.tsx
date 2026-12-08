@@ -15,7 +15,7 @@ import {
   sendApprovalFeedback,
   type ApprovalResponder,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { T, useGT, useMessages } from "gt-react-native";
+import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
@@ -36,7 +36,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import type { PendingApproval } from "../../lib/threadActivity";
+import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
 import { cn } from "../../lib/cn";
 
 export interface PendingApprovalCardProps {
@@ -96,11 +96,11 @@ function PendingApprovalCardContent(
     : DEFAULT_CLIENT_SETTINGS.rememberedHookApprovalDuration;
   const { bypass, pushHooks } = props.approval;
   const options: ReadonlyArray<ProviderApprovalOption> = props.approval.options ?? [
-    { decision: "accept", label: gt("Allow once") },
-    { decision: "acceptForSession", label: gt("Allow session") },
+    { decision: "accept", label: gt`Allow once` },
+    { decision: "acceptForSession", label: gt`Allow session` },
     {
       decision: "decline",
-      label: gt("Decline", { $context: "verb, rejects the approval request" }),
+      label: gt({ context: "verb, rejects the approval request" })`Decline`,
     },
   ];
   const warning = options.find((option) => option.warning)?.warning;
@@ -166,13 +166,10 @@ function PendingApprovalCardContent(
       {bypass ? (
         <View className="gap-1">
           <Text selectable className="font-t3-bold text-sm text-danger-foreground">
-            {gt("Rule: {rule}", { rule: bypass.rule })}
+            {gt`Rule: ${{ rule: bypass.rule }}`}
           </Text>
           <Text selectable className="text-sm text-foreground">
-            {gt("Technique: {technique} · Tier {tier}", {
-              technique: bypass.technique,
-              tier: bypass.tier,
-            })}
+            {gt`Technique: ${{ technique: bypass.technique }} · Tier ${{ tier: bypass.tier }}`}
           </Text>
           <Text selectable className="text-sm leading-normal text-foreground">
             {bypass.reasoning}
@@ -196,7 +193,7 @@ function PendingApprovalCardContent(
         <ScrollView
           className={commandScrollClassName}
           nestedScrollEnabled
-          accessibilityLabel={gt("Command")}
+          accessibilityLabel={gt`Command`}
           showsVerticalScrollIndicator
         >
           <View className="gap-1 p-3">
@@ -212,11 +209,8 @@ function PendingApprovalCardContent(
                 )}
                 text={
                   step.triggered
-                    ? gt("Step {step} · TRIGGERED: {command}", {
-                        step: index + 1,
-                        command: step.command,
-                      })
-                    : gt("Step {step}: {command}", { step: index + 1, command: step.command })
+                    ? gt`Step ${{ step: index + 1 }} · TRIGGERED: ${{ command: step.command }}`
+                    : gt`Step ${{ step: index + 1 }}: ${{ command: step.command }}`
                 }
               />
             ))}
@@ -225,12 +219,10 @@ function PendingApprovalCardContent(
       ) : isCommand ? (
         <ApprovalDetail
           selectable
-          text={
-            props.approval.command ?? props.approval.detail ?? gt("Command details unavailable")
-          }
+          text={props.approval.command ?? props.approval.detail ?? gt`Command details unavailable`}
           textClassName="p-3 font-mono text-base leading-normal text-foreground"
           scrollClassName={commandScrollClassName}
-          accessibilityLabel={gt("Command")}
+          accessibilityLabel={gt`Command`}
         />
       ) : props.approval.detail ? (
         <ApprovalDetail text={props.approval.detail} />
@@ -238,21 +230,18 @@ function PendingApprovalCardContent(
       {bypass ? (
         <View className="gap-1">
           <Text selectable className="text-xs text-foreground">
-            {gt("Runtime: {runtime} · Model: {model}", {
-              runtime: bypass.runtime,
-              model: bypass.model,
-            })}
+            {gt`Runtime: ${{ runtime: bypass.runtime }} · Model: ${{ model: bypass.model }}`}
           </Text>
           {commandExpanded ? (
             <>
               <Text selectable className="text-xs text-foreground">
-                {gt("Session: {value}", { value: bypass.sessionId })}
+                {gt`Session: ${{ value: bypass.sessionId }}`}
               </Text>
               <Text selectable className="text-xs text-foreground">
-                {gt("Thread: {value}", { value: bypass.threadTitle })}
+                {gt`Thread: ${{ value: bypass.threadTitle }}`}
               </Text>
               <Text selectable className="text-xs text-foreground">
-                {gt("Thread ID: {value}", { value: bypass.threadId })}
+                {gt`Thread ID: ${{ value: bypass.threadId }}`}
               </Text>
             </>
           ) : (
@@ -324,8 +313,8 @@ function PendingApprovalCardContent(
           <AppTextInput
             autoFocus={draft.status === "manual"}
             multiline
-            accessibilityLabel={gt("Reason for rejection")}
-            placeholder={gt("Tell the agent what to change")}
+            accessibilityLabel={gt`Reason for rejection`}
+            placeholder={gt`Tell the agent what to change`}
             textAlignVertical="top"
             value={reason}
             editable={!responseDisabled}
@@ -341,7 +330,7 @@ function PendingApprovalCardContent(
           ) : null}
           <View className="flex-row flex-wrap gap-2.5">
             <Button
-              label={gt("Cancel")}
+              label={gt`Cancel`}
               tone="secondary"
               disabled={props.respondingApprovalId === props.approval.requestId}
               onPress={() => {
@@ -350,7 +339,7 @@ function PendingApprovalCardContent(
               }}
             />
             <Button
-              label={gt("Reject with reason")}
+              label={gt`Reject with reason`}
               tone="danger"
               loading={props.respondingApprovalId === props.approval.requestId}
               disabled={responseDisabled || !reason.trim()}
@@ -362,7 +351,7 @@ function PendingApprovalCardContent(
       <View className="gap-2">
         {isCommand ? (
           <Button
-            label={commandExpanded ? gt("Collapse") : gt("Expand")}
+            label={commandExpanded ? gt`Collapse` : gt`Expand`}
             tone="secondary"
             expanded={commandExpanded}
             onPress={() => setCommandExpanded((expanded) => !expanded)}
@@ -390,7 +379,7 @@ function PendingApprovalCardContent(
                 />
               </View>
               <Menu
-                title={gt("Approval duration")}
+                title={gt`Approval duration`}
                 actions={Object.values(hookApprovalDurations).map((choice) => ({
                   id: choice.duration,
                   title: m(choice.label),
@@ -413,7 +402,7 @@ function PendingApprovalCardContent(
               >
                 <Button
                   label="▾"
-                  accessibilityLabel={gt("Approval duration")}
+                  accessibilityLabel={gt`Approval duration`}
                   disabled={responseDisabled || !preferencesReady}
                   onPress={() => {}}
                 />
@@ -438,7 +427,7 @@ function PendingApprovalCardContent(
         )}
         {canRejectWithReason && reason === null ? (
           <Button
-            label={gt("Reject with reason")}
+            label={gt`Reject with reason`}
             tone="secondary"
             expanded={reason !== null}
             disabled={responseDisabled}
@@ -469,6 +458,7 @@ function CommandApprovalExplanation({
   readonly onRefresh: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   return (
     <View className="gap-2 border-t border-border pt-3" accessibilityLiveRegion="polite">
       <Text className="font-t3-bold text-sm text-foreground">
@@ -486,9 +476,7 @@ function CommandApprovalExplanation({
                   : "text-warning-foreground",
             )}
           >
-            {gt("AI judgement: {verdict}", {
-              verdict: approvalJudgementLabels[explanation.judgement.verdict],
-            })}
+            {gt`AI judgement: ${{ verdict: m(approvalJudgementLabels[explanation.judgement.verdict]) }}`}
           </Text>
           <Text className="font-sans text-sm leading-normal text-foreground">
             {explanation.judgement.reason}
@@ -526,7 +514,7 @@ function CommandApprovalExplanation({
       )}
       {explanation.status === "error" ? (
         <Button
-          label={gt("Retry explanation")}
+          label={gt`Retry explanation`}
           tone="secondary"
           disabled={waiting}
           loading={waiting}
@@ -565,10 +553,13 @@ function ApprovalDetail({
       {hiddenLength > 0 ? (
         <>
           <Text className="font-sans text-xs leading-normal text-warning-foreground">
-            {gt(
-              "{count, plural, one {… {hidden} character in the middle is not shown.} other {… {hidden} characters in the middle are not shown.}} The text ends with:",
-              { count: hiddenLength, hidden: hiddenLength.toLocaleString() },
-            )}
+            {gt`${plural(
+              { count: hiddenLength },
+              {
+                one: gtPart`… ${{ hidden: hiddenLength.toLocaleString() }} character in the middle is not shown.`,
+                other: gtPart`… ${{ hidden: hiddenLength.toLocaleString() }} characters in the middle are not shown.`,
+              },
+            )} The text ends with:`}
           </Text>
           <ApprovalTextScroll className={scrollClassName} fromEnd>
             <ApprovalTextParts parts={tail} className={textClassName} selectable={selectable} />

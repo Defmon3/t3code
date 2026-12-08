@@ -2,6 +2,7 @@ import {
   approvalJudgementLabels,
   type ApprovalExplanationView,
 } from "@t3tools/client-runtime/state/approval-explanations";
+import { T, Var, useMessages } from "gt-react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 
@@ -14,12 +15,15 @@ export function ApprovalExplanationPanel({
   readonly waiting: boolean;
   readonly onRetry: () => void;
 }) {
+  const m = useMessages();
   return (
     <div
       className="flex w-full min-w-0 flex-col gap-2 border-t border-border pt-2 text-sm leading-relaxed"
       aria-live="polite"
     >
-      <span className="font-medium">AI explanation</span>
+      <span className="font-medium">
+        <T>AI explanation</T>
+      </span>
       {explanation.status === "ready" ? (
         <>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -33,7 +37,9 @@ export function ApprovalExplanationPanel({
                     : "warning"
               }
             >
-              AI judgement: {approvalJudgementLabels[explanation.judgement.verdict]}
+              <T>
+                AI judgement: <Var>{m(approvalJudgementLabels[explanation.judgement.verdict])}</Var>
+              </T>
             </Badge>
             <span className="min-w-0 flex-1 basis-48 whitespace-pre-wrap wrap-anywhere">
               {explanation.judgement.reason}
@@ -63,7 +69,7 @@ export function ApprovalExplanationPanel({
       {explanation.status === "error" ? (
         <span>
           <Button size="sm-multiline" variant="outline" disabled={waiting} onClick={onRetry}>
-            Retry explanation
+            <T>Retry explanation</T>
           </Button>
         </span>
       ) : null}

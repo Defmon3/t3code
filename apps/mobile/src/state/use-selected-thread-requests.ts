@@ -9,6 +9,7 @@ import {
 } from "./question-attachments";
 import {
   appendUnsentQuestionAttachments,
+  moveQuestionAttachmentsToThread,
   resolveQuestionImagePreparations,
 } from "./question-attachment-preparation";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -337,6 +338,28 @@ export function useSelectedThreadRequests() {
         selectedThreadShell.id,
         requestId,
       );
+      // The option replaces the custom answer, so its attachments move to the thread draft.
+      if (question.allowCustomAnswer !== false) {
+        const key = questionAttachmentDraftKey(
+          selectedThreadShell.environmentId,
+          selectedThreadShell.id,
+          requestId,
+          question.id,
+        );
+        if ((appAtomRegistry.get(questionAttachmentPreparationAtom)[key] ?? 0) > 0) {
+          Dialog.alert(m(msg("Attachments are not ready")));
+          return;
+        }
+        if (
+          !moveQuestionAttachmentsToThread(
+            key,
+            scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id),
+          )
+        ) {
+          Dialog.alert(m(msg("Too many attachments")));
+          return;
+        }
+      }
       setUserInputDraftOption(requestKey, question, value);
     },
     [selectedThreadShell],

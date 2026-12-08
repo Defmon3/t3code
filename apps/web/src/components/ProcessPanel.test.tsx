@@ -6,12 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
+  const sourceGT = await (await import("gt-react/testing")).getGT();
   return {
     ...gt,
-    useGT:
-      () =>
-      (text: string, values = {}) =>
-        gt.gtFallback(text, { ...values, $locale: "en" }),
+    useGT: () => sourceGT,
     T: ({ children }: { readonly children: ReactNode }) => children,
   };
 });

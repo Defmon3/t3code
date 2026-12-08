@@ -149,7 +149,7 @@ function Relations({
     }
     const parsed = sourceControlClients.parseChangeRequestUrl(url);
     if (parsed === null) {
-      setError(gt("Enter a valid pull request URL."));
+      setError(gt`Enter a valid pull request URL.`);
       return;
     }
     const { host, repository, number } = parsed.link;
@@ -181,7 +181,7 @@ function Relations({
         {openItem(target, issueSource ? "pull-request" : "issue")}
         {canUnlink ? (
           <Button size="xs" variant="ghost" disabled={pending} onClick={() => void remove(pair)}>
-            {gt("Unlink")}
+            {gt`Unlink`}
           </Button>
         ) : null}
       </div>
@@ -191,7 +191,7 @@ function Relations({
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">
-        {issueSource ? gt("Saved pull requests") : gt("Related issues")}
+        {issueSource ? gt`Saved pull requests` : gt`Related issues`}
       </h3>
       {rows}
       {reported
@@ -200,11 +200,11 @@ function Relations({
           <div key={entry.url}>{openItem(entry, "issue")}</div>
         ))}
       {saved.data?.truncated ? (
-        <p className="text-xs text-muted-foreground">{gt("More saved links are available.")}</p>
+        <p className="text-xs text-muted-foreground">{gt`More saved links are available.`}</p>
       ) : null}
       {saved.error !== null ? (
         <Button size="xs" variant="ghost" onClick={saved.refresh}>
-          {gt("Retry loading saved links")}
+          {gt`Retry loading saved links`}
         </Button>
       ) : null}
       {error !== null ? (
@@ -215,11 +215,11 @@ function Relations({
       {supported ? (
         <div className="flex flex-wrap gap-1">
           <Button size="xs" variant="ghost" disabled={saved.isPending} onClick={saved.refresh}>
-            {gt("Refresh")}
+            {gt`Refresh`}
           </Button>
           {canLink ? (
             <Button size="xs" variant="outline" disabled={pending} onClick={() => setDraft("")}>
-              {issueSource ? gt("Link pull request") : gt("Link issue")}
+              {issueSource ? gt`Link pull request` : gt`Link issue`}
             </Button>
           ) : null}
           {canFind ? (
@@ -230,7 +230,7 @@ function Relations({
                 disabled={pending}
                 onClick={() => void suggest("related")}
               >
-                {gt("Find related items")}
+                {gt`Find related items`}
               </Button>
               <Button
                 size="xs"
@@ -238,7 +238,7 @@ function Relations({
                 disabled={pending}
                 onClick={() => void suggest("duplicate")}
               >
-                {gt("Find possible duplicates")}
+                {gt`Find possible duplicates`}
               </Button>
             </>
           ) : null}
@@ -257,10 +257,10 @@ function Relations({
             required
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            aria-label={issueSource ? gt("Pull request URL") : gt("Issue URL")}
+            aria-label={issueSource ? gt`Pull request URL` : gt`Issue URL`}
           />
           <Button type="submit" size="xs" disabled={pending || !canLink}>
-            {gt("Save link")}
+            {gt`Save link`}
           </Button>
           <Button
             type="button"
@@ -269,25 +269,25 @@ function Relations({
             disabled={pending}
             onClick={() => setDraft(null)}
           >
-            {gt("Cancel")}
+            {gt`Cancel`}
           </Button>
         </form>
       ) : null}
       {search?.matches.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{gt("No likely matches found.")}</p>
+        <p className="text-xs text-muted-foreground">{gt`No likely matches found.`}</p>
       ) : null}
       {search?.matches.map((match) => (
         <div key={match.url} className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             {openItem(match, match.source.kind)}
             <p className="text-xs text-muted-foreground">
-              {match.confidence === "high" ? gt("High confidence") : gt("Medium confidence")} ·{" "}
+              {match.confidence === "high" ? gt`High confidence` : gt`Medium confidence`} ·{" "}
               {match.reason}
             </p>
           </div>
           {canLink && search.relationship === "related" ? (
             <Button size="xs" variant="ghost" disabled={pending} onClick={() => saveUrl(match.url)}>
-              {gt("Save link")}
+              {gt`Save link`}
             </Button>
           ) : null}
         </div>

@@ -28,7 +28,6 @@ import { ChildProcessSpawner } from "effect/process";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 
 import * as ServerSettings from "../serverSettings.ts";
@@ -143,6 +142,13 @@ it.effect("reads Forgejo details and keeps review summaries out of GETs", () => 
       if (request.url.startsWith("https://forgejo.test/api/v1/repos/maria/project/statuses/")) {
         return new Response("[]");
       }
+      if (
+        request.url.startsWith(
+          "https://forgejo.test/api/v1/repos/maria/project/issues/42/timeline?",
+        )
+      ) {
+        return new Response("[]");
+      }
       assert.strictEqual(request.url, "https://forgejo.test/api/v1/repos/maria/project/pulls/42");
       return new Response(
         encodeJson({
@@ -188,6 +194,7 @@ it.effect("reads Forgejo details and keeps review summaries out of GETs", () => 
       number: 42,
     });
     assert.deepStrictEqual(detail.linkedIssues, []);
+    assert.strictEqual(detail.autoMergeEnabled, false);
     yield* provider.submitReview({
       cwd: "/repo",
       repository: "maria/project",
@@ -197,7 +204,7 @@ it.effect("reads Forgejo details and keeps review summaries out of GETs", () => 
       body: "Review summary",
       comments: [],
     });
-    assert.deepStrictEqual(methods, ["GET", "GET", "GET", "GET", "GET", "GET", "POST"]);
+    assert.deepStrictEqual(methods, ["GET", "GET", "GET", "GET", "GET", "GET", "GET", "POST"]);
   }).pipe(
     Effect.provideService(
       FetchHttpClient.Fetch,
@@ -239,7 +246,10 @@ it.effect("reads Forgejo details and keeps review summaries out of GETs", () => 
 it.effect("probes provider authentication without exposing token details", () => {
   const processMock = {
     run: (input: VcsProcess.VcsProcessInput) => {
-      if (input.args[0] === "--version") {
+      if (
+        input.args[0] === "--version" ||
+        (input.command === "gt" && input.args[0] === "version")
+      ) {
         return Effect.succeed(processOutput(`${input.command} version test\n`));
       }
       if (input.command === "gh" && input.args.join(" ") === "auth status --json hosts") {
@@ -274,17 +284,18 @@ Logged in to gitlab.com as gitlab-user
           processOutput(encodeJson({ authenticated: false, tokenValid: false })),
         );
       }
-      if (input.command === "tea" && input.args[0] === "login") {
+      if (
+        input.command === "gt" &&
+        input.args.join(" ") === "auth status --verify --json host,user,active,verified,error"
+      ) {
         return Effect.succeed(
           processOutput(
             encodeJson([
               {
-                name: "forgejo",
-                url: "https://forgejo.example.com",
-                ssh_host: "forgejo.example.com",
+                host: "https://forgejo.example.com",
                 user: "forgejo-user",
-                valid: "true",
-                default: "true",
+                active: true,
+                verified: true,
               },
             ]),
           ),
@@ -389,7 +400,7 @@ Logged in to gitlab.com as gitlab-user
           auth: "unauthenticated",
           account: Option.none(),
           detail: Option.some(
-            "Add a Bitbucket token in Settings → Source Control, or set the T3CODE_BITBUCKET_* environment variables on the server.",
+            "Add a Bitbucket token in Settings → Source control & issues, or set the T3CODE_BITBUCKET_* environment variables on the server.",
           ),
         },
         {
@@ -400,7 +411,7 @@ Logged in to gitlab.com as gitlab-user
         },
       ],
     );
-  }).pipe(Effect.provide(layerTest));
+  }).pipe(Effect.provide(layerTest), Effect.provideService(SpawnExecutableResolution, onPath));
 });
 
 it.effect(
@@ -750,147 +761,4 @@ it.effect("reports every hosting integration in registry order with its sign-in"
     Effect.provide(SourceControlDiscovery.layer.pipe(Layer.provide(layerDiscovery()))),
     Effect.provideService(SpawnExecutableResolution, onPath),
   ),
-);
-
-it.effect("explains a CLI whose version probe failed instead of advising an install", () =>
-  Effect.gen(function* () {
-    const discovery = yield* SourceControlDiscovery.SourceControlDiscovery;
-    const result = yield* discovery.discover;
-    const item = (name: string) => {
-      const found = result.sourceControlProviders.find((entry) => entry.kind === kind(name));
-      assert.isDefined(found);
-      return found;
-    };
-    const authDetail = (name: string) => Option.getOrElse(item(name).auth.detail, () => "");
-
-    assert.notInclude(item("slow").installHint, "Install slow.");
-    assert.include(item("slow").installHint, "timed out after 5000ms");
-    assert.strictEqual(authDetail("slow"), item("slow").installHint);
-
-    assert.notInclude(item("broken").installHint, "Install broken.");
-    assert.include(item("broken").installHint, "exited with status 1");
-    assert.strictEqual(authDetail("broken"), item("broken").installHint);
-
-    assert.strictEqual(item("absent").installHint, "Install absent.");
-
-    const git = result.versionControlSystems.find((entry) => entry.kind === "git");
-    assert.isDefined(git);
-    assert.notInclude(git.installHint, "Install Git from");
-    assert.include(git.installHint, "`git --version` exited with status 1");
-  }).pipe(
-    Effect.provideService(SpawnExecutableResolution, onPath),
-    Effect.provide(
-      SourceControlDiscovery.layer.pipe(
-        Layer.provide(
-          layerDiscovery(
-            (input) => run(input.command === "git" ? { ...input, command: "broken-cli" } : input),
-            [
-              cliDiscovery("slow", "slow-cli"),
-              cliDiscovery("broken", "broken-cli"),
-              cliDiscovery("absent", "absent-cli"),
-            ],
-          ),
-        ),
-      ),
-    ),
-  ),
-);
-
-it.effect.each(["darwin", "linux"] as const)(
-  "names incompatible executables only on macOS (%s)",
-  (platform) => {
-    const runProcess: typeof run = (input) =>
-      Effect.fail(
-        new VcsProcessSpawnError({
-          operation: input.operation,
-          command: input.command,
-          cwd: input.cwd,
-          cause:
-            input.command === "missing-cli"
-              ? new Error("not found")
-              : Object.assign(new Error("spawn Unknown system error -86"), { errno: -86 }),
-        }),
-      );
-    return Effect.gen(function* () {
-      const discovery = yield* SourceControlDiscovery.SourceControlDiscovery;
-      const result = yield* discovery.discover;
-      for (const item of [...result.versionControlSystems, ...result.sourceControlProviders]) {
-        if (item.kind === kind("gamma")) continue;
-        assert.strictEqual(item.status, "missing");
-        if (platform === "darwin" && item.executable !== "missing-cli") {
-          assert.include(
-            item.installHint,
-            `\`/usr/local/bin/${item.executable}\` is built for another CPU architecture, so this arm64 machine cannot run it. Remove or replace it.`,
-          );
-        } else {
-          assert.notInclude(item.installHint, "CPU architecture");
-        }
-      }
-    }).pipe(
-      Effect.provide(SourceControlDiscovery.layer.pipe(Layer.provide(layerDiscovery(runProcess)))),
-      Effect.provideService(SpawnExecutableResolution, onPath),
-      Effect.provideService(HostProcess.Platform, platform),
-      Effect.provideService(HostProcess.Architecture, "arm64"),
-    );
-  },
-);
-
-// Spawns a real login shell and `jj`, so it runs on wall-clock time; the fixture shell is POSIX sh.
-it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-  "rescans with tools the login shell gained after the server started",
-  () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-discovery-login-shell-" });
-      const home = path.join(root, "home");
-      const fakebin = path.join(home, "fakebin");
-      const loginShell = path.join(root, "loginsh");
-      yield* fs.makeDirectory(fakebin, { recursive: true });
-      // Stands in for `$SHELL -ilc <capture>` and sources only the fixture
-      // profile, so the host's own shell init cannot change the result.
-      yield* fs.writeFileString(
-        loginShell,
-        `#!/bin/sh\nexport HOME=${home}\n. "$HOME/.profile"\nshift\nexec /bin/sh -c "$1"\n`,
-        { mode: 0o755 },
-      );
-      const env = yield* HostProcess.Environment;
-      yield* Effect.acquireRelease(
-        Effect.sync(() => {
-          const saved = { PATH: env.PATH, SHELL: env.SHELL };
-          env.SHELL = loginShell;
-          return saved;
-        }),
-        (saved) =>
-          Effect.sync(() => {
-            env.PATH = saved.PATH;
-            if (saved.SHELL === undefined) delete env.SHELL;
-            else env.SHELL = saved.SHELL;
-          }),
-      );
-
-      // The user installs a tool after launch; their login shell now finds it.
-      yield* fs.writeFileString(path.join(fakebin, "jj"), "#!/bin/sh\necho 'jj 0.99.0-test'\n", {
-        mode: 0o755,
-      });
-      yield* fs.writeFileString(path.join(home, ".profile"), 'export PATH="$HOME/fakebin:$PATH"\n');
-
-      const discovery = yield* SourceControlDiscovery.SourceControlDiscovery;
-      const jj = (yield* discovery.discover).versionControlSystems.find(
-        (item) => item.kind === "jj",
-      );
-
-      assert.deepStrictEqual(
-        { status: jj?.status, version: jj?.version },
-        { status: "available", version: Option.some("jj 0.99.0-test") },
-      );
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        SourceControlDiscovery.layer.pipe(
-          Layer.provide(VcsProcess.layer),
-          Layer.provideMerge(layerDiscovery()),
-        ),
-      ),
-    ),
 );

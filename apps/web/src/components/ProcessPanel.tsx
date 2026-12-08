@@ -41,7 +41,7 @@ function CopyValueButton({ target, value }: { readonly target: string; readonly 
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: namedClipboardTarget(target),
   });
-  const label = isCopied ? gt("Copied {target}", { target }) : gt("Copy {target}", { target });
+  const label = isCopied ? gt`Copied ${{ target }}` : gt`Copy ${{ target }}`;
 
   return (
     <Tooltip>
@@ -126,7 +126,7 @@ export function ProcessPanel(input: {
 
     try {
       const confirmed = await ensureLocalApi().dialogs.confirm(
-        gt("Kill test process {pid}? This cannot be handled by the process.", { pid: process.pid }),
+        gt`Kill test process ${{ pid: process.pid }}? This cannot be handled by the process.`,
         { variant: "destructive" },
       );
       if (confirmed) {
@@ -139,18 +139,19 @@ export function ProcessPanel(input: {
             const error = squashAtomCommandFailure(result);
             toastManager.add({
               type: "error",
-              title: gt("Could not kill test process"),
+              title: gt`Could not kill test process`,
               description:
-                error instanceof Error ? error.message : gt("Failed to kill the test process."),
+                error instanceof Error ? error.message : gt`Failed to kill the test process.`,
             });
           }
         } else {
           if (!result.value.signaled) {
             toastManager.add({
               type: "error",
-              title: gt("Could not kill test process"),
-              description: Option.getOrElse(result.value.message, () =>
-                gt("The test process may have already exited."),
+              title: gt`Could not kill test process`,
+              description: Option.getOrElse(
+                result.value.message,
+                () => gt`The test process may have already exited.`,
               ),
             });
           }
@@ -160,19 +161,15 @@ export function ProcessPanel(input: {
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: gt("Could not kill test process"),
-        description:
-          error instanceof Error ? error.message : gt("Failed to kill the test process."),
+        title: gt`Could not kill test process`,
+        description: error instanceof Error ? error.message : gt`Failed to kill the test process.`,
       });
     }
     clearSignaling();
   }
 
   return (
-    <section
-      className="flex min-h-0 flex-1 flex-col overflow-auto"
-      aria-label={gt("Running tests")}
-    >
+    <section className="flex min-h-0 flex-1 flex-col overflow-auto" aria-label={gt`Running tests`}>
       <header className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
         <h2 className="font-medium text-sm">
           <T>Running tests</T>
@@ -180,11 +177,7 @@ export function ProcessPanel(input: {
         <div className="flex items-center gap-2">
           {query.data ? (
             <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
-              {gt("CPU {cpu}% · RAM {used}/{total}", {
-                cpu: query.data.hostCpuPercent.toFixed(1),
-                used: formatBytes(query.data.hostMemoryUsedBytes),
-                total: formatBytes(query.data.hostMemoryTotalBytes),
-              })}
+              {gt`CPU ${{ cpu: query.data.hostCpuPercent.toFixed(1) }}% · RAM ${{ used: formatBytes(query.data.hostMemoryUsedBytes) }}/${{ total: formatBytes(query.data.hostMemoryTotalBytes) }}`}
             </span>
           ) : null}
           <span
@@ -252,12 +245,9 @@ export function ProcessPanel(input: {
                   {group.cwd}
                 </span>
                 <span className="ml-auto shrink-0 tabular-nums text-xs text-muted-foreground">
-                  {gt("CPU {cpu}% · {time} CPU", {
-                    cpu: group.cpuPercent.toFixed(1),
-                    time: formatDuration(group.cpuTimeMs),
-                  })}
+                  {gt`CPU ${{ cpu: group.cpuPercent.toFixed(1) }}% · ${{ time: formatDuration(group.cpuTimeMs) }} CPU`}
                 </span>
-                <CopyValueButton target={gt("working directory")} value={group.cwd} />
+                <CopyValueButton target={gt`working directory`} value={group.cwd} />
               </div>
               <div className="border-border/60 border-t">
                 {group.processes.map((process, index) => {
@@ -275,7 +265,7 @@ export function ProcessPanel(input: {
                         <div className="flex min-w-0 flex-wrap items-baseline gap-2">
                           <span className="shrink-0 font-medium text-foreground">{test.label}</span>
                           <span className="shrink-0 font-mono text-muted-foreground">
-                            {gt("PID {pid}", { pid: process.pid })}
+                            {gt`PID ${{ pid: process.pid }}`}
                           </span>
                           {test.args.length > 0 ? (
                             <span className="min-w-0 text-muted-foreground">
@@ -283,12 +273,12 @@ export function ProcessPanel(input: {
                             </span>
                           ) : null}
                           <CopyValueButton
-                            target={gt("PID {pid}", { pid: process.pid })}
+                            target={gt`PID ${{ pid: process.pid }}`}
                             value={String(process.pid)}
                           />
                           {process.signalable && canMaintainEnvironment ? (
                             <Button
-                              aria-label={gt("Kill test process {pid}", { pid: process.pid })}
+                              aria-label={gt`Kill test process ${{ pid: process.pid }}`}
                               disabled={signalingProcessKeys.has(
                                 `${process.pid}:${process.startTimeMs}`,
                               )}
@@ -298,18 +288,13 @@ export function ProcessPanel(input: {
                               variant="destructive-outline"
                             >
                               {signalingProcessKeys.has(`${process.pid}:${process.startTimeMs}`)
-                                ? gt("Killing…")
-                                : gt("Kill")}
+                                ? gt`Killing…`
+                                : gt`Kill`}
                             </Button>
                           ) : null}
                         </div>
                         <div className="mt-0.5 text-muted-foreground">
-                          {gt("{cpu}% CPU · {memory} RSS · CPU time {time} · Running {elapsed}", {
-                            cpu: process.cpuPercent.toFixed(1),
-                            memory: formatBytes(process.rssBytes),
-                            time: formatDuration(process.cpuTimeMs),
-                            elapsed: process.elapsed,
-                          })}
+                          {gt`${{ cpu: process.cpuPercent.toFixed(1) }}% CPU · ${{ memory: formatBytes(process.rssBytes) }} RSS · CPU time ${{ time: formatDuration(process.cpuTimeMs) }} · Running ${{ elapsed: process.elapsed }}`}
                         </div>
                       </div>
                     </div>

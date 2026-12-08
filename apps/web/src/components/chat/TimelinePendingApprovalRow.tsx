@@ -10,7 +10,7 @@ import {
 } from "@t3tools/client-runtime/state/approval-explanations";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use, useId, useState } from "react";
 import { type PendingApproval } from "../../session-logic";
@@ -30,7 +30,7 @@ const APPROVAL_PRESENTATION = {
   command: {
     icon: "terminal",
     label: msg("Command approval"),
-    detailLabel: msg("Command", { $context: "noun, shell command awaiting approval" }),
+    detailLabel: msg({ context: "noun, shell command awaiting approval" })`Command`,
   },
   "file-change": {
     icon: "square-pen",
@@ -50,7 +50,7 @@ const APPROVAL_PRESENTATION = {
   },
 } satisfies Record<
   PendingApproval["requestKind"],
-  { icon: WorkEntryIconName; label: string; detailLabel: string }
+  { icon: WorkEntryIconName; label: string; detailLabel: string | Msg }
 >;
 
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({
@@ -130,7 +130,6 @@ function TimelineCommandApprovalRow({
                     ·
                   </span>
                   <ComposerPendingApprovalActions
-                    presentation="inline"
                     requestId={approval.requestId}
                     disabled={!context.canOperateThread}
                     isResponding={context.respondingRequestIds.includes(approval.requestId)}
@@ -236,12 +235,8 @@ function TimelineBasicApprovalRow({
                 <T>Waiting for approval</T>
               </span>
               {onRespondToApproval ? (
-                <>
-                  <span aria-hidden className="text-muted-foreground">
-                    ·
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
                   <ComposerPendingApprovalActions
-                    presentation="inline"
                     requestId={approval.requestId}
                     disabled={!canOperateThread}
                     isResponding={respondingRequestIds.includes(approval.requestId)}
@@ -249,7 +244,7 @@ function TimelineBasicApprovalRow({
                     options={approval.options}
                     onRespondToApproval={onRespondToApproval}
                   />
-                </>
+                </div>
               ) : null}
             </>
           ) : (

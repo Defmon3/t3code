@@ -18,13 +18,11 @@ import { visitElements } from "../test/reactElementTree";
 
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
+  const sourceGT = await (await import("gt-react/testing")).getGT();
   return {
     ...gt,
-    useGT:
-      () =>
-      (text: string, values = {}) =>
-        gt.gtFallback(text, { ...values, $locale: "en" }),
-    useMessages: () => (text: string) => gt.decodeOptions(text)?.$_source ?? text,
+    useGT: () => sourceGT,
+    useMessages: () => gt.mFallback,
   };
 });
 
