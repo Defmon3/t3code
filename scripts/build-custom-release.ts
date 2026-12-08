@@ -266,8 +266,7 @@ async function buildEnvironment() {
   };
 }
 
-async function verifyBuiltBundles(env: NodeJS.ProcessEnv) {
-  const server = NodePath.join(root, "apps/server/dist");
+export async function verifyBuiltBundles(server: string, env: NodeJS.ProcessEnv) {
   const client = NodePath.join(server, "client/assets");
   const missing = new Map(publicKeys.map((key) => [key, JSON.stringify(env[key])]));
   for (const name of await NodeFSP.readdir(client)) {
@@ -289,7 +288,7 @@ async function verifyBuiltBundles(env: NodeJS.ProcessEnv) {
     if (
       js.includes(":generateContent") &&
       /thinkingBudget\s*:\s*0\b/.test(js) &&
-      /responseMimeType\s*:\s*["']application\/json["']/.test(js) &&
+      /responseMimeType\s*:\s*(["'`])application\/json\1/.test(js) &&
       js.includes("responseJsonSchema")
     )
       return;
@@ -332,7 +331,9 @@ async function buildPlatform(
       ),
     ),
   );
-  await step(`${platform}-verify-bundles`, () => verifyBuiltBundles(env));
+  await step(`${platform}-verify-bundles`, () =>
+    verifyBuiltBundles(NodePath.join(root, "apps/server/dist"), env),
+  );
   await step(`${platform}-cli`, (run) =>
     withSavedReleaseManifests(root, async () => {
       await run(process.execPath, ["scripts/update-release-package-versions.ts", version], { env });

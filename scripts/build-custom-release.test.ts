@@ -8,6 +8,7 @@ import { expect, it } from "vite-plus/test";
 
 import {
   customReleaseVersion,
+  verifyBuiltBundles,
   verifyReleaseAssets,
   withSavedReleaseManifests,
   writeReleaseChecksums,
@@ -125,6 +126,36 @@ it("verifies the emitted Windows installer and both Linux installers", async () 
 
     await expect(verifyReleaseAssets(directory, version, "win")).resolves.toBeUndefined();
     await expect(verifyReleaseAssets(directory, version, "linux")).resolves.toBeUndefined();
+  });
+});
+
+it.each([
+  { name: "double quotes", mime: '"application/json"', accepted: true },
+  { name: "single quotes", mime: "'application/json'", accepted: true },
+  { name: "backticks", mime: "`application/json`", accepted: true },
+  { name: "mismatched quotes", mime: '"application/json`', accepted: false },
+  { name: "another MIME type", mime: "`text/plain`", accepted: false },
+] as const)("verifies structured approval bundles with $name", async ({ mime, accepted }) => {
+  await withFixture(async (directory) => {
+    const env = {
+      T3CODE_CLERK_PUBLISHABLE_KEY: "fixture-clerk",
+      T3CODE_CLERK_JWT_TEMPLATE: "fixture-template",
+      T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: "fixture-oauth",
+      T3CODE_RELAY_URL: "https://fixture.example",
+    };
+    const client = NodePath.join(directory, "client/assets");
+    await NodeFSP.mkdir(client, { recursive: true });
+    await NodeFSP.writeFile(NodePath.join(client, "bundle.js"), JSON.stringify(env));
+    await NodeFSP.writeFile(
+      NodePath.join(directory, "server.mjs"),
+      `const endpoint=":generateContent",config={thinkingBudget:0,responseMimeType:${mime},responseJsonSchema:{}};`,
+    );
+    const verified = verifyBuiltBundles(directory, env);
+    if (accepted) {
+      await expect(verified).resolves.toBeUndefined();
+    } else {
+      await expect(verified).rejects.toThrow(/missing structured Gemini approval explanations/);
+    }
   });
 });
 
