@@ -3908,9 +3908,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   const isCustomBuild = isCustomDesktopBuild(yield* resolveGitBranchName(repoRoot), appVersion);
   const buildTime = DateTime.formatIso(yield* DateTime.now);
   const mkdir = options.keepStage ? fs.makeTempDirectory : fs.makeTempDirectoryScoped;
+  // why: electron-builder compares real dependency paths with the workspace root case-sensitively.
   const stageRoot = yield* mkdir({
     prefix: `t3code-desktop-${options.platform}-stage-`,
-  });
+  }).pipe(Effect.flatMap(fs.realPath));
 
   const stageAppDir = path.join(stageRoot, "app");
   const stageResourcesDir = path.join(stageAppDir, "apps/desktop/resources");
