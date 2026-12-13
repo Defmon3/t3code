@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Node worker threads isolate Windows process creation.
+// oxlint-disable effecttsgo/node-builtin-import -- Node worker threads isolate Windows process creation.
 import * as NodeWorkerThreads from "node:worker_threads";
 import * as NodeOS from "node:os";
 import * as NodeEvents from "node:events";

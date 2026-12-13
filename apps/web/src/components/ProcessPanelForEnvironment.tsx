@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useMemo } from "react";
+import { T } from "gt-react";
 
 import { useEnvironment } from "~/state/environments";
 import { useProjects, useThreadShells } from "~/state/entities";
@@ -19,16 +19,14 @@ function ActiveProcessPanel({ environmentId }: { readonly environmentId: Environ
   const environment = useEnvironment(environmentId);
   const allProjects = useProjects();
   const allThreads = useThreadShells();
-  const projects = useMemo(
-    () => allProjects.filter((project) => project.environmentId === environmentId),
-    [allProjects, environmentId],
-  );
-  const threads = useMemo(
-    () => allThreads.filter((thread) => thread.environmentId === environmentId),
-    [allThreads, environmentId],
-  );
+  const projects = allProjects.filter((project) => project.environmentId === environmentId);
+  const threads = allThreads.filter((thread) => thread.environmentId === environmentId);
   if (!environment) {
-    return <p role="alert">The process environment is unavailable.</p>;
+    return (
+      <p role="alert">
+        <T>The process environment is unavailable.</T>
+      </p>
+    );
   }
   return (
     <ProcessPanel

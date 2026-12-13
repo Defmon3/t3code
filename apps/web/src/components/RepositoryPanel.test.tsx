@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { repositoryViewFromKey } from "./RepositoryPanel";
+import { repositoryViewFromKey } from "./RepositoryPanel.logic";
 
 describe("RepositoryPanel", () => {
   it("moves through repository views with the tablist keys", () => {

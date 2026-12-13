@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Release commands share log descriptors and stop their OS process trees on failure.
+// oxlint-disable effecttsgo/node-builtin-import -- Release commands share log descriptors and stop their OS process trees on failure.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

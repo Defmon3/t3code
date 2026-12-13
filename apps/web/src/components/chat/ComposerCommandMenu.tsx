@@ -1,4 +1,3 @@
-import { threadIssueKeyOf, type IssueListEntry } from "@t3tools/contracts";
 import { IssueStateGlyph } from "../issue/issuePresentation";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import type { ComposerPathSearchTarget } from "@t3tools/client-runtime/state/threads";
@@ -9,6 +8,7 @@ import {
 import {
   type EnvironmentId,
   type EnvironmentMachineKind,
+  type IssueListEntry,
   type ProjectEntry,
   type ProviderDriverKind,
   type ProviderInstanceId,
@@ -30,6 +30,7 @@ import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandItem, CommandList } from "../ui/command";
@@ -39,10 +40,6 @@ import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
-
-export function serializeComposerIssueMention(issue: IssueListEntry): string {
-  return `[@${issue.displayKey.startsWith("#") ? issue.scope : ""}${issue.displayKey}](${issue.url}) `;
-}
 
 export type ComposerCommandItem =
   | {
@@ -119,33 +116,6 @@ export type ComposerCommandItem =
       description: string;
     };
 
-export function buildComposerPathMenuItems(input: {
-  issues: ReadonlyArray<IssueListEntry>;
-  pathItems: ReadonlyArray<Extract<ComposerCommandItem, { type: "path" }>>;
-  query: string;
-  settledIssueQuery: string;
-}): ComposerCommandItem[] {
-  if (input.query !== input.settledIssueQuery) return [...input.pathItems];
-  return [
-    ...input.issues.map((issue) => ({
-      id: `issue:${encodeURIComponent(threadIssueKeyOf(issue))}`,
-      type: "issue" as const,
-      issue,
-      label: issue.title,
-      description: issue.displayKey,
-    })),
-    ...input.pathItems,
-  ];
-}
-
-export function isComposerPathMenuLoading(input: {
-  query: string;
-  issuesPending: boolean;
-  filesPending: boolean;
-}): boolean {
-  return input.filesPending || (input.query.length > 0 && input.issuesPending);
-}
-
 const HIDDEN_BY_MODAL = '[aria-hidden="true"], [inert]';
 
 function isOwnFocusTarget(list: HTMLElement, listId: string, node: EventTarget | null) {
@@ -172,6 +142,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   const highlightScrollTopRef = useRef<number | null>(null);
   const pointerHighlightedItemIdRef = useRef<string | null>(null);
   const previousActiveItemIdRef = useRef(props.activeItemId);
+  const previousListIdRef = useRef<string | null>(null);
   const [descriptionDismissed, setDescriptionDismissed] = useState(false);
   const [highlightedItemId, setHighlightedItemId] = useState(props.activeItemId);
   if (highlightedItemId !== props.activeItemId) {
@@ -203,8 +174,10 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a highlight that arrives while focus is elsewhere keeps its tooltip closed
   useEffect(() => {
     const list = listRef.current;
-    const arrived = previousActiveItemIdRef.current === null;
+    const arrived =
+      previousActiveItemIdRef.current === null || previousListIdRef.current !== props.listId;
     previousActiveItemIdRef.current = props.activeItemId;
+    previousListIdRef.current = props.listId;
     if (!arrived || !props.activeItemId || !list) return;
     if (!isOwnFocusTarget(list, props.listId, list.ownerDocument.activeElement)) {
       setDescriptionDismissed(true);
@@ -343,9 +316,14 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
   useLayoutEffect(() => {
     const description = descriptionRef.current;
-    setDescriptionTruncated(
-      props.isActive && !!description && description.scrollWidth > description.clientWidth,
-    );
+    if (!props.isActive || !description) {
+      setDescriptionTruncated(false);
+      return;
+    }
+    const measure = () =>
+      setDescriptionTruncated(description.scrollWidth > description.clientWidth);
+    measure();
+    return observeResize(description, measure);
   }, [props.isActive]);
 
   return (

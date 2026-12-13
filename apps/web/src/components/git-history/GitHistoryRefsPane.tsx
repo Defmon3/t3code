@@ -18,7 +18,8 @@ import {
   TagIcon,
   XIcon,
 } from "lucide-react";
-import { type CSSProperties, useMemo } from "react";
+import type { CSSProperties } from "react";
+import { T, msg, useGT, useMessages } from "gt-react";
 
 import type { GitRefTreeNode } from "../../lib/gitRefTree";
 import { cn } from "../../lib/utils";
@@ -131,14 +132,19 @@ export function buildRefPaneRows(props: {
     })),
   );
   for (const section of [
-    { label: "Local", section: "local", nodes: props.localRefTree, namespace: "heads" as const },
     {
-      label: "Remote",
+      label: msg("Local"),
+      section: "local",
+      nodes: props.localRefTree,
+      namespace: "heads" as const,
+    },
+    {
+      label: msg("Remote"),
       section: "remote",
       nodes: props.remoteRefTree,
       namespace: "remotes" as const,
     },
-    { label: "Tags", section: "tags", nodes: props.tagRefTree, namespace: "tags" as const },
+    { label: msg("Tags"), section: "tags", nodes: props.tagRefTree, namespace: "tags" as const },
   ]) {
     const open = props.filterActive || props.expandedRefKeys.has(`section:${section.section}`);
     const sectionRows: RefPaneRow[] = [];
@@ -202,29 +208,18 @@ export function GitRefsPane(props: {
   canSync?: boolean;
   syncPendingAction?: "fetch" | "pull" | "push" | null;
 }) {
-  const rows = useMemo(
-    () =>
-      buildRefPaneRows({
-        localRefTree: props.localRefTree,
-        favoriteRefs: props.favoriteRefs,
-        remoteRefTree: props.remoteRefTree,
-        tagRefTree: props.tagRefTree,
-        expandedRefKeys: props.expandedRefKeys,
-        filterActive: props.normalizedRefFilter.length > 0,
-        hasMoreRefs: props.hasMoreRefs,
-        refPaginationError: props.refPaginationError,
-      }),
-    [
-      props.expandedRefKeys,
-      props.favoriteRefs,
-      props.hasMoreRefs,
-      props.localRefTree,
-      props.normalizedRefFilter,
-      props.refPaginationError,
-      props.remoteRefTree,
-      props.tagRefTree,
-    ],
-  );
+  const gt = useGT();
+  const m = useMessages();
+  const rows = buildRefPaneRows({
+    localRefTree: props.localRefTree,
+    favoriteRefs: props.favoriteRefs,
+    remoteRefTree: props.remoteRefTree,
+    tagRefTree: props.tagRefTree,
+    expandedRefKeys: props.expandedRefKeys,
+    filterActive: props.normalizedRefFilter.length > 0,
+    hasMoreRefs: props.hasMoreRefs,
+    refPaginationError: props.refPaginationError,
+  });
   return (
     <aside
       id={props.id}
@@ -233,16 +228,18 @@ export function GitRefsPane(props: {
         "flex w-[24%] min-w-48 max-w-72 shrink-0 flex-col overflow-hidden border-r border-border/60 bg-muted/15",
         props.className,
       )}
-      aria-label="Branches and tags"
+      aria-label={gt`Branches and tags`}
     >
       {props.onClose ? (
         <div className="flex h-10 shrink-0 items-center justify-between border-b border-border/60 px-3">
-          <span className="text-xs font-medium">Branches and tags</span>
+          <span className="text-xs font-medium">
+            <T>Branches and tags</T>
+          </span>
           <Button
             size="icon-xs"
             variant="ghost"
             onClick={props.onClose}
-            aria-label="Close branches and tags"
+            aria-label={gt`Close branches and tags`}
           >
             <XIcon className="size-3.5" />
           </Button>
@@ -252,11 +249,11 @@ export function GitRefsPane(props: {
         <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <input
           autoFocus={props.onClose ? true : undefined}
-          className="h-7 w-full rounded border border-input bg-background/30 pr-2 pl-7 text-2xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+          className="h-7 w-full rounded border border-input bg-background/30 pr-2 pl-7 text-2xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/25"
           value={props.refFilter}
           onChange={(event) => props.onRefFilterChange(event.target.value)}
-          placeholder="Branch or tag"
-          aria-label="Filter branches and tags"
+          placeholder={gt`Branch or tag`}
+          aria-label={gt`Filter branches and tags`}
         />
       </div>
       {!props.isRefSnapshotComplete ? (
@@ -264,7 +261,7 @@ export function GitRefsPane(props: {
           role="status"
           className="shrink-0 border-b border-border/50 px-3 py-1.5 text-3xs text-muted-foreground"
         >
-          Showing the first 10,000 matching refs.
+          <T>Showing the first 10,000 matching refs.</T>
         </p>
       ) : null}
       <div className="min-h-0 flex-1 px-2 py-1">
@@ -282,21 +279,23 @@ export function GitRefsPane(props: {
                 <button
                   type="button"
                   className={cn(
-                    "flex h-7 w-full min-w-0 items-center gap-1.5 rounded px-1 text-left text-2xs hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                    "flex h-7 w-full min-w-0 items-center gap-1.5 rounded px-1 text-left text-2xs hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
                     props.selectedRevision === null && "bg-accent/70 font-medium text-foreground",
                   )}
                   onClick={props.onSelectAll}
                   aria-pressed={props.selectedRevision === null}
                 >
                   <GitCommitHorizontalIcon className="size-3.5 shrink-0" />
-                  <span className="truncate">All refs</span>
+                  <span className="truncate">
+                    <T>All refs</T>
+                  </span>
                 </button>
               );
             if (row.kind === "current")
               return (
                 <button
                   type="button"
-                  className="flex h-7 w-full min-w-0 items-center gap-1.5 rounded px-1 text-left text-2xs text-foreground/90 hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50"
+                  className="flex h-7 w-full min-w-0 items-center gap-1.5 rounded px-1 text-left text-2xs text-foreground/90 hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40 disabled:opacity-50"
                   disabled={props.currentRef === null || props.currentRef === undefined}
                   onClick={() =>
                     props.currentRef &&
@@ -304,7 +303,9 @@ export function GitRefsPane(props: {
                   }
                 >
                   <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">HEAD (Current Branch)</span>
+                  <span className="truncate">
+                    <T>HEAD (Current Branch)</T>
+                  </span>
                 </button>
               );
             if (row.kind === "section")
@@ -320,7 +321,7 @@ export function GitRefsPane(props: {
                   ) : (
                     <ChevronRightIcon className="size-3" />
                   )}
-                  {row.label}
+                  {m(row.label)}
                   <span className="ml-auto font-normal tabular-nums text-muted-foreground/70">
                     {row.count}
                   </span>
@@ -330,7 +331,7 @@ export function GitRefsPane(props: {
               return (
                 <button
                   type="button"
-                  className="flex h-6 w-full min-w-0 items-center gap-1 rounded px-1 text-left text-2xs text-foreground/80 hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="flex h-6 w-full min-w-0 items-center gap-1 rounded px-1 text-left text-2xs text-foreground/80 hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
                   style={{ paddingLeft: `${row.depth * 14 + 4}px` }}
                   onClick={() => props.onToggleRefKey(row.key)}
                   aria-expanded={row.open}
@@ -353,11 +354,15 @@ export function GitRefsPane(props: {
               const selected = props.sharedRefTreeProps.selectedRevision === revision;
               const aheadCount = row.node.ref.aheadCount ?? 0;
               const behindCount = row.node.ref.behindCount ?? 0;
-              const upstreamName = row.node.ref.upstreamName ?? "the configured upstream";
+              const upstreamName = row.node.ref.upstreamName ?? gt`the configured upstream`;
               const syncDescription = [
-                row.node.ref.isDefault ? "Default branch" : null,
-                aheadCount > 0 ? `${aheadCount} commits ahead of upstream ${upstreamName}` : null,
-                behindCount > 0 ? `${behindCount} commits behind upstream ${upstreamName}` : null,
+                row.node.ref.isDefault ? gt`Default branch` : null,
+                aheadCount > 0
+                  ? gt`${{ count: aheadCount }} commits ahead of upstream ${{ upstreamName }}`
+                  : null,
+                behindCount > 0
+                  ? gt`${{ count: behindCount }} commits behind upstream ${{ upstreamName }}`
+                  : null,
               ]
                 .filter((description): description is string => description !== null)
                 .join(". ");
@@ -369,7 +374,7 @@ export function GitRefsPane(props: {
                   <button
                     type="button"
                     className={cn(
-                      "flex min-w-0 flex-1 items-center gap-1.5 rounded text-left hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                      "flex min-w-0 flex-1 items-center gap-1.5 rounded text-left hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
                       selected && "bg-accent/70 font-medium text-foreground",
                     )}
                     onClick={() => props.sharedRefTreeProps.onSelect(row.node.ref.name, revision)}
@@ -395,12 +400,16 @@ export function GitRefsPane(props: {
                     <button
                       type="button"
                       className={cn(
-                        "shrink-0 rounded text-muted-foreground hover:text-warning-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                        "shrink-0 rounded text-muted-foreground hover:text-warning-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
                         props.sharedRefTreeProps.favoriteBranches.has(row.node.ref.name)
                           ? "text-warning-foreground"
                           : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
                       )}
-                      aria-label={`${props.sharedRefTreeProps.favoriteBranches.has(row.node.ref.name) ? "Remove" : "Add"} ${row.node.ref.name} ${props.sharedRefTreeProps.favoriteBranches.has(row.node.ref.name) ? "from" : "to"} favorites`}
+                      aria-label={
+                        props.sharedRefTreeProps.favoriteBranches.has(row.node.ref.name)
+                          ? gt`Remove ${{ name: row.node.ref.name }} from favorites`
+                          : gt`Add ${{ name: row.node.ref.name }} to favorites`
+                      }
                       onClick={() => props.sharedRefTreeProps.onToggleFavorite(row.node.ref.name)}
                     >
                       <StarIcon
@@ -434,7 +443,7 @@ export function GitRefsPane(props: {
             if (row.kind === "empty")
               return (
                 <p className="px-2 py-4 text-center text-2xs text-muted-foreground">
-                  No matching branches or tags.
+                  <T>No matching branches or tags.</T>
                 </p>
               );
             if (row.kind === "error")
@@ -447,7 +456,7 @@ export function GitRefsPane(props: {
                     className="relative"
                     onClick={props.onRetryRefs}
                   >
-                    Retry refs
+                    <T>Retry refs</T>
                   </Button>
                 </div>
               );
@@ -459,14 +468,14 @@ export function GitRefsPane(props: {
                 onClick={props.onLoadMoreRefs}
                 disabled={props.isFetchingMoreRefs}
               >
-                {props.isFetchingMoreRefs ? "Loading more refs…" : "Load more refs"}
+                {props.isFetchingMoreRefs ? gt`Loading more refs…` : gt`Load more refs`}
               </Button>
             );
           }}
         />
       </div>
       <div className="flex shrink-0 items-center justify-center gap-2 border-t border-border/60 bg-background/80 p-2">
-        {resolveGitHistorySyncActions(props.selectedRef ?? null).map(
+        {resolveGitHistorySyncActions(props.selectedRef ?? null, m).map(
           ({ action, count, disabled, tooltip }) => {
             const Icon =
               action === "fetch" ? RefreshCwIcon : action === "pull" ? DownloadIcon : UploadIcon;
@@ -475,14 +484,21 @@ export function GitRefsPane(props: {
               props.canSync === false ||
               disabled ||
               (props.syncPendingAction !== undefined && props.syncPendingAction !== null);
-            const actionLabel = action[0]?.toUpperCase() + action.slice(1);
-            const pendingLabel = action === "fetch" ? "Fetching" : `${actionLabel}ing`;
+            const actionLabel = { fetch: gt`Fetch`, pull: gt`Pull`, push: gt`Push` }[action];
+            const pendingLabel = { fetch: gt`Fetching`, pull: gt`Pulling`, push: gt`Pushing` }[
+              action
+            ];
+            const actionDescription = {
+              fetch: actionPending ? gt`Fetching selected branch` : gt`Fetch selected branch`,
+              pull: actionPending ? gt`Pulling selected branch` : gt`Pull selected branch`,
+              push: actionPending ? gt`Pushing selected branch` : gt`Push selected branch`,
+            }[action];
             return (
               <Tooltip key={action}>
                 <TooltipTrigger
                   render={
                     <span
-                      className="flex shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      className="flex shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
                       tabIndex={actionDisabled ? 0 : undefined}
                     />
                   }
@@ -493,7 +509,7 @@ export function GitRefsPane(props: {
                     disabled={actionDisabled}
                     onClick={() => props.onSync?.(action)}
                     aria-busy={actionPending || undefined}
-                    aria-label={`${actionPending ? pendingLabel : actionLabel} selected branch`}
+                    aria-label={actionDescription}
                     className="relative"
                   >
                     {actionPending ? (
@@ -533,8 +549,8 @@ export function GitRefsPane(props: {
                 </TooltipTrigger>
                 <TooltipPopup side="top">
                   {actionPending
-                    ? `${pendingLabel} selected branch.`
-                    : `${actionLabel}: ${tooltip}`}
+                    ? gt`${{ pendingLabel }} selected branch.`
+                    : gt`${{ actionLabel }}: ${{ tooltip }}`}
                 </TooltipPopup>
               </Tooltip>
             );

@@ -1,203 +1,118 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, type ServerSignalProcessInput } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import type { ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { AsyncResult } from "effect/reactivity";
+import { describe, expect, it } from "vite-plus/test";
 
-vi.mock("gt-react", async (importOriginal) => {
-  const gt = await importOriginal<typeof import("gt-react")>();
-  const sourceGT = await (await import("gt-react/testing")).getGT();
-  return {
-    ...gt,
-    useGT: () => sourceGT,
-    T: ({ children }: { readonly children: ReactNode }) => children,
-  };
-});
-const mocks = vi.hoisted(() => ({
-  confirm: vi.fn<(message: string, options: { variant: "destructive" }) => Promise<boolean>>(),
-  refresh: vi.fn(),
-  signalProcess: vi.fn(),
-  addToast: vi.fn(),
-  kill: null as (() => void) | null,
+import { canKillTestProcess, killTestProcess } from "./ProcessPanel.actions";
+
+const environmentId = EnvironmentId.make("environment-1");
+const process = {
+  pid: 42,
+  startTimeMs: 1_234,
+  ppid: 0,
+  childPids: [],
+  command: "vitest run",
+  cwd: "C:\\code\\t3code",
+  cpuPercent: 2.4,
+  cpuTimeMs: 1_200,
+  rssBytes: 16 * 1024 * 1024,
+  elapsed: "00:01",
   signalable: true,
-}));
+};
+const signaled = {
+  pid: process.pid,
+  signal: "SIGKILL",
+  signaled: true,
+  message: Option.none<string>(),
+} as const;
 
-vi.mock("./ProjectFavicon", () => ({
-  ProjectFavicon: () => null,
-}));
-vi.mock("./ui/button", () => ({
-  Button: ({
-    children,
-    ...props
-  }: {
-    readonly children: ReactNode;
-    readonly onClick?: () => void;
-    readonly "aria-label"?: string;
-  }) => {
-    if (props["aria-label"] === "Kill test process 42") mocks.kill = props.onClick ?? null;
-    return <button {...props}>{children}</button>;
-  },
-}));
-vi.mock("./ui/tooltip", () => ({
-  Tooltip: ({ children }: { readonly children: ReactNode }) => <>{children}</>,
-  TooltipPopup: ({ children }: { readonly children: ReactNode }) => <>{children}</>,
-  TooltipTrigger: ({ render }: { readonly render: ReactNode }) => <>{render}</>,
-}));
-vi.mock("~/hooks/useCopyToClipboard", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/hooks/useCopyToClipboard")>()),
-  useCopyToClipboard: () => ({ copyToClipboard: vi.fn(), isCopied: false }),
-}));
-vi.mock("~/localApi", () => ({
-  ensureLocalApi: () => ({ dialogs: { confirm: mocks.confirm } }),
-}));
-vi.mock("~/state/session", () => ({ useEnvironmentScope: () => true }));
-vi.mock("~/state/query", () => ({
-  useEnvironmentQuery: () => ({
-    data: {
-      processes: [
-        {
-          pid: 42,
-          startTimeMs: 1_234,
-          ppid: 0,
-          childPids: [],
-          command: "vitest run",
-          cwd: "C:\\code\\t3code",
-          cpuPercent: 2.4,
-          cpuTimeMs: 1_200,
-          rssBytes: 16 * 1024 * 1024,
-          elapsed: "00:01",
-          signalable: mocks.signalable,
-        },
-      ],
-      registeredProjectWorktrees: [],
-      hostCpuPercent: 2.4,
-      hostMemoryUsedBytes: 16 * 1024 * 1024,
-      hostMemoryTotalBytes: 32 * 1024 * 1024,
-      error: Option.none(),
+describe("ProcessPanel termination", () => {
+  it.each([
+    { signalable: true, canMaintain: true, allowed: true },
+    { signalable: false, canMaintain: true, allowed: false },
+    { signalable: true, canMaintain: false, allowed: false },
+  ])(
+    "offers termination only for owned processes with permission ($signalable, $canMaintain)",
+    (row) => {
+      expect(canKillTestProcess({ ...process, signalable: row.signalable }, row.canMaintain)).toBe(
+        row.allowed,
+      );
     },
-    error: null,
-    isPending: false,
-    refresh: mocks.refresh,
-  }),
-}));
-vi.mock("~/state/server", () => ({
-  serverEnvironment: {
-    processDiscovery: vi.fn(),
-    signalProcess: {},
-  },
-}));
-vi.mock("~/state/use-atom-command", () => ({
-  useAtomCommand: () => mocks.signalProcess,
-}));
-vi.mock("./ui/toast", () => ({
-  toastManager: { add: mocks.addToast },
-}));
-
-import { ProcessPanel } from "./ProcessPanel";
-
-const environmentId = "environment-1" as EnvironmentId;
-
-function renderPanel() {
-  mocks.kill = null;
-  return renderToStaticMarkup(
-    <ProcessPanel
-      environmentConnectionPhase="connected"
-      environmentId={environmentId}
-      projects={[{ id: "project-1", title: "T3 Code", workspaceRoot: "C:\\code\\t3code" }]}
-      threads={[]}
-    />,
   );
-}
 
-async function clickKill() {
-  renderPanel();
-  const kill = mocks.kill;
-  if (!kill) throw new Error("Kill control was not rendered.");
-  kill();
-  await vi.waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
-}
+  it("confirms before killing the exact detected process", async () => {
+    const signals: Array<{ environmentId: EnvironmentId; input: ServerSignalProcessInput }> = [];
+    let confirmed = false;
 
-describe("ProcessPanel", () => {
-  beforeEach(() => {
-    mocks.confirm.mockReset();
-    mocks.refresh.mockReset();
-    mocks.signalProcess.mockReset();
-    mocks.addToast.mockReset();
-    mocks.kill = null;
-    mocks.signalable = true;
-  });
-
-  it("does not offer termination for a process the server does not own", () => {
-    mocks.signalable = false;
-
-    renderPanel();
-
-    expect(mocks.kill).toBeNull();
-    expect(mocks.signalProcess).not.toHaveBeenCalled();
-  });
-
-  it("confirms before killing a detected test run", async () => {
-    mocks.confirm.mockResolvedValue(true);
-    mocks.signalProcess.mockResolvedValue({
-      _tag: "Success",
-      value: { signaled: true, message: Option.none() },
+    const result = await killTestProcess({
+      process,
+      environmentId,
+      canMaintain: true,
+      confirm: async () => {
+        confirmed = true;
+        return true;
+      },
+      signal: async (request) => {
+        expect(confirmed).toBe(true);
+        signals.push(request);
+        return AsyncResult.success(signaled);
+      },
     });
 
-    await clickKill();
-
-    expect(mocks.confirm).toHaveBeenCalledWith(
-      "Kill test process 42? This cannot be handled by the process.",
-      { variant: "destructive" },
-    );
-    await vi.waitFor(() => {
-      expect(mocks.signalProcess).toHaveBeenCalledWith({
-        environmentId,
-        input: { pid: 42, startTimeMs: 1_234, signal: "SIGKILL" },
-      });
-    });
-    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ type: "completed", result: signaled });
+    expect(signals).toEqual([
+      { environmentId, input: { pid: 42, startTimeMs: 1_234, signal: "SIGKILL" } },
+    ]);
   });
 
   it("does not signal when termination is not confirmed", async () => {
-    mocks.confirm.mockResolvedValue(false);
-
-    await clickKill();
-
-    await vi.waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
-    expect(mocks.signalProcess).not.toHaveBeenCalled();
-  });
-
-  it("shows the server message when the process was not signaled", async () => {
-    mocks.confirm.mockResolvedValue(true);
-    mocks.signalProcess.mockResolvedValue({
-      _tag: "Success",
-      value: { signaled: false, message: Option.some("Process no longer exists.") },
+    const result = await killTestProcess({
+      process,
+      environmentId,
+      canMaintain: true,
+      confirm: async () => false,
+      signal: async () => {
+        throw new Error("An unconfirmed process must not be signaled");
+      },
     });
 
-    await clickKill();
+    expect(result).toEqual({ type: "cancelled" });
+  });
 
-    await vi.waitFor(() => {
-      expect(mocks.addToast).toHaveBeenCalledWith({
-        type: "error",
-        title: "Could not kill test process",
-        description: "Process no longer exists.",
+  it("returns the server message when the process was not signaled", async () => {
+    const response = {
+      ...signaled,
+      signaled: false,
+      message: Option.some("Process no longer exists."),
+    };
+    const result = await killTestProcess({
+      process,
+      environmentId,
+      canMaintain: true,
+      confirm: async () => true,
+      signal: async () => AsyncResult.success(response),
+    });
+
+    expect(result).toEqual({ type: "completed", result: response });
+  });
+
+  it.each(["rejection", "failure"] as const)(
+    "returns a signal %s without losing its error",
+    async (mode) => {
+      const error = new Error("Connection lost.");
+      const result = await killTestProcess({
+        process,
+        environmentId,
+        canMaintain: true,
+        confirm: async () => true,
+        signal: async () => {
+          if (mode === "rejection") throw error;
+          return AsyncResult.failure(Cause.fail(error));
+        },
       });
-    });
-    expect(mocks.refresh).toHaveBeenCalledTimes(1);
-  });
 
-  it("shows an error when the kill RPC rejects", async () => {
-    mocks.confirm.mockResolvedValue(true);
-    mocks.signalProcess.mockRejectedValue(new Error("Connection lost."));
-
-    await clickKill();
-
-    await vi.waitFor(() => {
-      expect(mocks.addToast).toHaveBeenCalledWith({
-        type: "error",
-        title: "Could not kill test process",
-        description: "Connection lost.",
-      });
-    });
-  });
+      expect(result).toEqual({ type: "failed", error });
+    },
+  );
 });

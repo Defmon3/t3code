@@ -801,7 +801,12 @@ describe("GitHistoryPanel filters and details", () => {
     });
     const retry = visitElements(
       diff,
-      (element) => element.props.children === "Retry loading files",
+      (element) =>
+        typeof element.props.onClick === "function" &&
+        visitElements(
+          element.props.children,
+          (child) => child.props.children === "Retry loading files",
+        ) !== null,
     );
 
     expect(retry).not.toBeNull();

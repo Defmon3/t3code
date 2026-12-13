@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Native browser authorization uses a private pipe or Unix socket.
+// oxlint-disable effecttsgo/node-builtin-import -- Native browser authorization uses a private pipe or Unix socket.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";

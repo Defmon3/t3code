@@ -25,6 +25,7 @@ import {
   threadRecentUse,
 } from "@t3tools/shared/paletteSearch";
 import { searchMatchHintLabel } from "@t3tools/shared/paletteSearchCopy";
+import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@t3tools/shared/textDirection";
 import { T3UIKit } from "app-t3uikit";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
@@ -114,6 +115,7 @@ const ACTION_ICONS: Readonly<Record<string, string>> = {
   usage: "chart.bar.xaxis",
   archive: "archivebox",
   triage: "stethoscope",
+  agents: "person.2",
   files: "doc.text",
   terminal: "terminal",
   review: "doc.plaintext",
@@ -286,7 +288,7 @@ function CommandPaletteContent() {
   const activeRoute = useAtomValue(activeNavigationRouteAtom);
   const presentations = [...useAtomValue(environmentPresentations.presentationsAtom).values()];
   const projects = useAtomValue(environmentProjects.projectsAtom);
-  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
+  const threads = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const draft = useAtomValue(newChatDraftAtom);
 
   const selection = useAtomValue(selectionAtom);
@@ -506,6 +508,7 @@ function CommandPaletteContent() {
 
     if (activeThreadRef) {
       const threadActions = [
+        ["agents", m(msg("Agents")), ["agents", "subagents", "workers"]],
         ["files", m(msg("Go to file")), ["open", "files", "browse", "search"]],
         ["terminal", m(msg("Open terminal")), ["shell", "console"]],
         ["review", m(msg("Review changes")), ["diff", "git", "pull request"]],
@@ -769,7 +772,7 @@ function CommandPaletteContent() {
         const detail = match
           ? match.snippet
           : item.matchHint
-            ? `${searchMatchHintLabel(item.matchHint.field, m)}: ${item.matchHint.text}`
+            ? `${searchMatchHintLabel(item.matchHint.field, m)}: ${textDirectionIsolate(item.matchHint.text)}${item.matchHint.text}${POP_DIRECTIONAL_ISOLATE}`
             : (item.detail ?? null);
         rows.push({
           type: "item",

@@ -246,6 +246,9 @@ it.effect("reads Forgejo details and keeps review summaries out of GETs", () => 
 it.effect("probes provider authentication without exposing token details", () => {
   const processMock = {
     run: (input: VcsProcess.VcsProcessInput) => {
+      if (input.command === "az" && input.args.join(" ") === "version --output yaml") {
+        return Effect.succeed(processOutput("azure-cli: test\n"));
+      }
       if (
         input.args[0] === "--version" ||
         (input.command === "gt" && input.args[0] === "version")

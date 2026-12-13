@@ -7,6 +7,7 @@ import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
+import { collectRegisteredProjectWorktrees } from "./registeredProjectWorktrees.ts";
 
 const TOPOLOGY_CACHE_TTL = Duration.seconds(30);
 const PROCESS_COLLECTION_CACHE_TTL = Duration.seconds(2);
@@ -91,34 +92,14 @@ export const makeRegisteredProjectProcessDiscovery = Effect.fn(
     }),
     loadWorktrees: Effect.fn("ProcessDiscoveryCollector.loadWorktrees")(function* () {
       const projectShells = yield* projects.listShells();
-      const results = yield* Effect.forEach(
+      return yield* collectRegisteredProjectWorktrees(
         projectShells,
-        (project) =>
-          Effect.gen(function* () {
-            const repository = yield* vcsRegistry.detect({
-              cwd: project.workspaceRoot,
-              requestedKind: "git",
-            });
-            if (repository === null) return [];
-            const paths = yield* git.listWorktreePaths(project.workspaceRoot);
-            return paths.map((path) => ({ projectId: project.id, path }));
-          }).pipe(
-            Effect.match({
-              onSuccess: (worktrees) => ({ worktrees, warnings: [] }),
-              onFailure: (error) => ({
-                worktrees: [],
-                warnings: [
-                  `Git worktree discovery failed for ${project.workspaceRoot}: ${error.message}`,
-                ],
-              }),
-            }),
-          ),
-        { concurrency: 4 },
+        (cwd) =>
+          vcsRegistry
+            .detect({ cwd, requestedKind: "git" })
+            .pipe(Effect.map((repository) => repository !== null)),
+        git.listWorktreePaths,
       );
-      return {
-        worktrees: results.flatMap((result) => result.worktrees),
-        warnings: results.flatMap((result) => result.warnings),
-      };
     }),
     maxRoots: RESOURCE_MONITOR_DISCOVERY_MAX_ROOTS,
     processDiagnostics,

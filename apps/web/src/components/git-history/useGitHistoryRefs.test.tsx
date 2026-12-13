@@ -1,96 +1,16 @@
 import { EnvironmentId, type VcsHistoryRef } from "@t3tools/contracts";
-import type { ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { reactHookHarness as hooks } from "../../test/reactHookHarness";
-import { visitElements } from "../../test/reactElementTree";
-
-const refState = vi.hoisted(() => ({
-  favoriteBranches: [] as ReadonlyArray<string>,
-  isResolved: true,
-  local: [] as ReadonlyArray<VcsHistoryRef>,
-  remote: [] as ReadonlyArray<VcsHistoryRef>,
-  tags: [] as ReadonlyArray<VcsHistoryRef>,
-  isComplete: true,
-  requests: [] as Array<{
-    readonly target: unknown;
-    readonly options: { readonly namespace: string };
-  }>,
-  storageKeys: [] as Array<string | null>,
-}));
-
-vi.mock("react", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react")>();
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return {
-    ...actual,
-    useCallback: reactHookHarness.useCallback,
-    useDeferredValue: <Value,>(value: Value) => value,
-    useEffect: () => undefined,
-    useMemo: reactHookHarness.useMemo,
-    useRef: reactHookHarness.useRef,
-    useState: reactHookHarness.useState,
-  };
-});
-
-vi.mock("react/compiler-runtime", async () => {
-  const { reactHookHarness } = await import("../../test/reactHookHarness");
-  return { c: reactHookHarness.useMemoCache };
-});
-
-vi.mock("../../hooks/useLocalStorage", () => ({
-  useLocalStorage: (key: string | null) => {
-    refState.storageKeys.push(key);
-    return [
-      refState.favoriteBranches,
-      (
-        next: ReadonlyArray<string> | ((current: ReadonlyArray<string>) => ReadonlyArray<string>),
-      ) => {
-        refState.favoriteBranches =
-          typeof next === "function" ? next(refState.favoriteBranches) : next;
-      },
-    ];
-  },
-}));
-
-vi.mock("../../state/queries", () => ({
-  useDebouncedValue: <Value,>(value: Value) => value,
-  usePaginatedHistoryRefs: (target: unknown, options: { readonly namespace: string }) => {
-    refState.requests.push({ target, options });
-    const refs =
-      options.namespace === "local"
-        ? refState.local
-        : options.namespace === "remote"
-          ? refState.remote
-          : refState.tags;
-    return {
-      data: refState.isResolved
-        ? {
-            refs,
-            currentRef: null,
-            nextCursor: null,
-            isComplete: refState.isComplete,
-            isRepo: true,
-            hasPrimaryRemote: true,
-            repositoryKey: "shared-repository",
-          }
-        : undefined,
-      refs,
-      error: null,
-      isFetchingNextPage: false,
-      loadNext: vi.fn(),
-      refresh: vi.fn(),
-      retry: vi.fn(),
-    };
-  },
-}));
-
-import { GitRefsPane } from "./GitHistoryRefsPane";
+import { buildGitRefTree } from "../../lib/gitRefTree";
+import { buildRefPaneRows } from "./GitHistoryRefsPane";
 import {
+  favoriteGitHistoryRefs,
   gitHistoryFavoriteStorageKey,
+  resolveGitHistoryRevision,
+  scopedGitHistoryRevision,
+  shouldLoadGitHistoryRefs,
   toggleGitHistoryFavorite,
-  useGitHistoryRefs,
-} from "./useGitHistoryRefs";
+} from "./gitHistoryRefs.logic";
 
 const environmentId = EnvironmentId.make("environment-local");
 
@@ -98,87 +18,36 @@ function ref(name: string, isRemote = false): VcsHistoryRef {
   return { current: false, isDefault: false, isRemote, name, worktreePath: null };
 }
 
-function renderRefs(currentEnvironmentId = environmentId, cwd = "C:/workspace", revision = 0) {
-  hooks.beginRender();
-  const historyRefs = useGitHistoryRefs(currentEnvironmentId, cwd, revision);
-  const pane = GitRefsPane({
-    refFilter: historyRefs.refFilter,
-    onRefFilterChange: historyRefs.setRefFilter,
-    selectedRevision: historyRefs.selectedRevision ?? null,
-    onSelectAll: historyRefs.selectAllRefs,
-    currentRef: historyRefs.currentRef,
-    onSelectRef: historyRefs.selectRef,
-    normalizedRefFilter: historyRefs.normalizedRefFilter,
-    localRefTree: historyRefs.localRefTree,
-    favoriteRefs: historyRefs.favoriteRefs,
-    remoteRefTree: historyRefs.remoteRefTree,
-    tagRefTree: historyRefs.tagRefTree,
-    expandedRefKeys: historyRefs.expandedRefKeys,
-    onToggleRefKey: historyRefs.toggleRefKey,
-    sharedRefTreeProps: {
+describe("Git History refs", () => {
+  it("shares favorite storage across worktrees of one repository and isolates environments", () => {
+    const repositoryKey = "shared-repository";
+    const firstWorktreeKey = gitHistoryFavoriteStorageKey(environmentId, repositoryKey);
+    expect(firstWorktreeKey).toBe(
+      "t3code:git-history-favorites:v1:environment-local:shared-repository",
+    );
+    expect(
+      gitHistoryFavoriteStorageKey(EnvironmentId.make("environment-remote"), repositoryKey),
+    ).not.toBe(firstWorktreeKey);
+  });
+
+  it("keeps all 10k loaded refs in the virtual-list model", () => {
+    const localRefs = Array.from({ length: 5_000 }, (_, index) => ref(`feature-${index}`));
+    const remoteRefs = Array.from({ length: 5_000 }, (_, index) => ref(`origin-${index}`, true));
+    const rows = buildRefPaneRows({
+      localRefTree: buildGitRefTree(localRefs),
+      remoteRefTree: buildGitRefTree(remoteRefs),
+      tagRefTree: [],
+      favoriteRefs: [],
+      expandedRefKeys: new Set(["section:local", "section:remote"]),
       filterActive: false,
-      expanded: historyRefs.expandedRefKeys,
-      selectedRevision: historyRefs.selectedRevision?.revision ?? null,
-      favoriteBranches: historyRefs.favoriteBranches,
-      onToggle: historyRefs.toggleRefKey,
-      onSelect: historyRefs.selectRef,
-      onToggleFavorite: historyRefs.toggleFavorite,
-    },
-    hasMoreRefs: historyRefs.hasMoreRefs,
-    isFetchingMoreRefs: historyRefs.isFetchingMoreRefs,
-    isRefSnapshotComplete: historyRefs.isRefSnapshotComplete,
-    onLoadMoreRefs: historyRefs.onLoadMoreRefs,
-    refPaginationError: historyRefs.refPaginationError,
-    onRetryRefs: historyRefs.onRetryRefs,
-  }) as ReactElement<Record<string, unknown>>;
-  const list = visitElements(pane, (element) => typeof element.props.keyExtractor === "function");
-  expect(list).not.toBeNull();
-  const capStatus = visitElements(pane, (element) => element.props.role === "status");
-  return { historyRefs, rows: list!.props.data as ReadonlyArray<unknown>, capStatus };
-}
-
-describe("useGitHistoryRefs", () => {
-  beforeEach(() => {
-    hooks.reset();
-    refState.favoriteBranches = [];
-    refState.isResolved = true;
-    refState.local = Array.from({ length: 5_000 }, (_, index) => ref(`feature-${index}`));
-    refState.remote = Array.from({ length: 5_000 }, (_, index) => ref(`origin-${index}`, true));
-    refState.tags = [];
-    refState.isComplete = true;
-    refState.requests = [];
-    refState.storageKeys = [];
-  });
-
-  it("shares favorites across worktrees of one repository and isolates environments", () => {
-    renderRefs(environmentId, "C:/workspace/main");
-    renderRefs(environmentId, "C:/workspace/worktree");
-    renderRefs(EnvironmentId.make("environment-remote"), "C:/workspace/main");
-
-    expect(refState.storageKeys[0]).toBe(refState.storageKeys[1]);
-    expect(refState.storageKeys[2]).not.toBe(refState.storageKeys[0]);
-  });
-
-  it("preserves ref trees and the 10k-row virtual-list model across unchanged rerenders", () => {
-    const collapsed = renderRefs();
-    collapsed.historyRefs.toggleRefKey("section:remote");
-    const first = renderRefs();
-    const second = renderRefs();
-
-    expect(second.historyRefs.localRefs).toBe(first.historyRefs.localRefs);
-    expect(second.historyRefs.remoteRefs).toBe(first.historyRefs.remoteRefs);
-    expect(second.historyRefs.localRefTree).toBe(first.historyRefs.localRefTree);
-    expect(second.historyRefs.remoteRefTree).toBe(first.historyRefs.remoteRefTree);
-    expect(second.rows).toBe(first.rows);
-    expect(second.rows).toHaveLength(10_005);
-  });
-
-  it("states the first-10,000 cap when the server snapshot is incomplete", () => {
-    refState.isComplete = false;
-
-    const rendered = renderRefs();
-
-    expect(rendered.capStatus?.props.children).toBe("Showing the first 10,000 matching refs.");
+      hasMoreRefs: false,
+      refPaginationError: null,
+    });
+    expect(rows).toHaveLength(10_005);
+    expect(rows.filter((row) => row.kind === "ref").map((row) => row.node.ref.name)).toEqual([
+      ...localRefs.map((entry) => entry.name).toSorted(),
+      ...remoteRefs.map((entry) => entry.name).toSorted(),
+    ]);
   });
 
   it("scopes favorite storage and toggles branch membership", () => {
@@ -189,44 +58,89 @@ describe("useGitHistoryRefs", () => {
     expect(toggleGitHistoryFavorite(["feature/favorite"], "feature/favorite")).toEqual([]);
   });
 
-  it("keeps the selection unresolved until the current ref resolves", () => {
-    refState.isResolved = false;
-
-    expect(renderRefs().historyRefs.selectedRevision).toBeUndefined();
-  });
+  it.each([
+    { currentRef: undefined, error: null, expected: undefined },
+    { currentRef: undefined, error: "Offline", expected: null },
+    { currentRef: null, error: null, expected: null },
+    {
+      currentRef: ref("main"),
+      error: null,
+      expected: { label: "main", revision: "refs/heads/main" },
+    },
+  ])(
+    "resolves the initial selection only once the current ref resolves: $expected",
+    ({ currentRef, error, expected }) => {
+      const catalog = { refs: [], data: null };
+      expect(
+        resolveGitHistoryRevision({
+          selectedRevision: undefined,
+          currentRef,
+          localRefError: error,
+          filter: "",
+          local: catalog,
+          remote: catalog,
+          tags: catalog,
+        }).selectedRevision,
+      ).toEqual(expected);
+    },
+  );
 
   it("does not carry a selected revision into a new unresolved scope", () => {
-    const initial = renderRefs();
-    initial.historyRefs.selectRef("feature/selected", "refs/heads/feature/selected");
-    renderRefs();
-    refState.isResolved = false;
-
+    const selectedRevision = { label: "feature/selected", revision: "refs/heads/feature/selected" };
     expect(
-      renderRefs(environmentId, "C:/other-workspace").historyRefs.selectedRevision,
+      scopedGitHistoryRevision("other-workspace", { scopeKey: "workspace", selectedRevision }),
     ).toBeUndefined();
+    expect(scopedGitHistoryRevision("workspace", { scopeKey: "workspace", selectedRevision })).toBe(
+      selectedRevision,
+    );
   });
 
-  it("loads a collapsed selected remote namespace for removal recovery", () => {
-    const initial = renderRefs();
-    initial.historyRefs.selectRef("origin/main", "refs/remotes/origin/main");
-    refState.requests = [];
-
-    renderRefs();
-
-    expect(refState.requests).toContainEqual({
-      target: { environmentId, cwd: "C:/workspace", query: "" },
-      options: { limit: 200, namespace: "remote", revision: 0 },
-    });
-  });
+  it.each([
+    { namespace: "remote", revision: "refs/remotes/origin/main" },
+    { namespace: "tags", revision: "refs/tags/release" },
+  ] as const)(
+    "loads a collapsed selected $namespace namespace for removal recovery",
+    ({ namespace, revision }) => {
+      expect(
+        shouldLoadGitHistoryRefs(namespace, "", new Set(), { label: revision, revision }),
+      ).toBe(true);
+      expect(shouldLoadGitHistoryRefs(namespace, "", new Set(), undefined)).toBe(false);
+      expect(shouldLoadGitHistoryRefs(namespace, "filter", new Set(), undefined)).toBe(true);
+    },
+  );
 
   it("filters favorite projection inputs before rendering rows", () => {
-    refState.local = [ref("feature/favorite"), ref("feature/hidden")];
-    refState.favoriteBranches = ["feature/favorite", "feature/hidden"];
-    const initial = renderRefs();
-    initial.historyRefs.setRefFilter("favorite");
-
-    expect(renderRefs().historyRefs.favoriteRefs.map((ref) => ref.name)).toEqual([
-      "feature/favorite",
-    ]);
+    const refs = [ref("feature/favorite"), ref("feature/hidden")];
+    expect(
+      favoriteGitHistoryRefs(refs, new Set(refs.map((entry) => entry.name)), "favorite").map(
+        (entry) => entry.name,
+      ),
+    ).toEqual(["feature/favorite"]);
   });
+
+  it.each([
+    { isComplete: true, nextCursor: null, filter: "", removed: true },
+    { isComplete: false, nextCursor: null, filter: "", removed: false },
+    { isComplete: true, nextCursor: "next", filter: "", removed: false },
+    { isComplete: true, nextCursor: null, filter: "query", removed: false },
+  ])(
+    "recovers a removed ref only from a complete unfiltered snapshot: $removed",
+    ({ isComplete, nextCursor, filter, removed }) => {
+      const selectedRevision = { label: "removed", revision: "refs/heads/removed" };
+      const catalog = { refs: [], data: { isComplete, nextCursor } };
+      const result = resolveGitHistoryRevision({
+        selectedRevision,
+        currentRef: ref("main"),
+        localRefError: null,
+        filter,
+        local: catalog,
+        remote: catalog,
+        tags: catalog,
+      });
+      expect(result.selectedRefWasRemoved).toBe(removed);
+      expect(result.selectedRevision).toEqual(
+        removed ? { label: "main", revision: "refs/heads/main" } : selectedRevision,
+      );
+    },
+  );
 });

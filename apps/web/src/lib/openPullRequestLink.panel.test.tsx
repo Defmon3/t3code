@@ -1,103 +1,42 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
-import { act } from "../../test/act";
-import { create, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, expect, it, vi } from "vite-plus/test";
-import { PULL_REQUESTS_PANEL_REF } from "../rightPanelStore";
-import { useOpenChangeRequestLink } from "./openPullRequestLink";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { expect, it } from "vite-plus/test";
 
-const { navigate, openPullRequest } = vi.hoisted(() => ({
-  navigate: vi.fn(),
-  openPullRequest: vi.fn(),
-}));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
-vi.mock("../state/environments", () => ({ usePrimaryEnvironmentId: () => "local" }));
-vi.mock("../state/entities", () => ({
-  readThreadShell: () => null,
-  readProjects: () => [
-    {
-      id: "project",
-      environmentId: "local",
-      repositoryIdentity: {
-        provider: "github",
-        canonicalKey: "github.com/acme/app",
-        locator: {
-          source: "git-remote",
-          remoteName: "origin",
-          remoteUrl: "https://github.com/acme/app.git",
-        },
-      },
-    },
-  ],
-}));
-vi.mock("../rpc/atomRegistry", () => ({
-  appAtomRegistry: {
-    get: () =>
-      new Map([
-        [
-          "local",
-          { environment: { capabilities: { pullRequests: true, threadPullRequests: true } } },
-        ],
-      ]),
+import { ISSUES_PANEL_REF, PULL_REQUESTS_PANEL_REF } from "../rightPanelStore";
+import { pullRequestLinkDestination } from "./openPullRequestLink.logic";
+
+const environmentId = EnvironmentId.make("local");
+const target = {
+  project: { id: ProjectId.make("project"), environmentId },
+  repository: "acme/app",
+  host: "github.com",
+  number: 7,
+};
+const url = "https://github.com/acme/app/pull/7";
+
+it.each([
+  { surface: "issues", panelRef: ISSUES_PANEL_REF, updatesList: false },
+  { surface: "pull-requests", panelRef: PULL_REQUESTS_PANEL_REF, updatesList: true },
+  {
+    surface: "thread",
+    panelRef: scopeThreadRef(environmentId, ThreadId.make("thread")),
+    updatesList: false,
   },
-}));
-vi.mock("../hooks/useSettings", () => ({
-  useClientSettings: (select: (settings: { pullRequestLinksOpenInApp: boolean }) => unknown) =>
-    select({ pullRequestLinksOpenInApp: true }),
-}));
-vi.mock("../rightPanelStore", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../rightPanelStore")>()),
-  useRightPanelStore: { getState: () => ({ openPullRequest }) },
-}));
-
-let renderer: ReactTestRenderer;
-afterEach(async () => {
-  await act(() => renderer?.unmount());
-  vi.unstubAllGlobals();
-  vi.clearAllMocks();
+])("opens links in the owning $surface panel", ({ panelRef, updatesList }) => {
+  const destination = pullRequestLinkDestination(target, url, panelRef);
+  expect(destination).toMatchObject({
+    kind: "panel",
+    ref: panelRef,
+    target: { projectId: "project", repository: "acme/app", number: 7, url },
+  });
+  if (destination.kind !== "panel") throw new Error("Expected a panel destination");
+  expect(destination.listSearch !== null).toBe(updatesList);
+  expect(destination.target).toEqual({
+    ...(panelRef.environmentId === environmentId ? {} : { environmentId }),
+    projectId: target.project.id,
+    host: target.host,
+    repository: target.repository,
+    number: target.number,
+    url,
+  });
 });
-
-function Link({ panelRef, threadRef }: { panelRef: ScopedThreadRef; threadRef?: ScopedThreadRef }) {
-  const open = useOpenChangeRequestLink(threadRef, panelRef);
-  return (
-    <button
-      onClick={() =>
-        open(
-          { preventDefault: vi.fn(), stopPropagation: vi.fn(), metaKey: false, ctrlKey: false },
-          "https://github.com/acme/app/pull/7",
-        )
-      }
-    >
-      Open
-    </button>
-  );
-}
-
-it.each(["issues", "pull-requests", "thread"])(
-  "opens links in the owning %s panel",
-  async (surface) => {
-    const panelRef =
-      surface === "pull-requests"
-        ? PULL_REQUESTS_PANEL_REF
-        : scopeThreadRef(
-            EnvironmentId.make("local"),
-            ThreadId.make(surface === "issues" ? "issues-panel" : "thread"),
-          );
-    await act(() => {
-      renderer = create(
-        <Link panelRef={panelRef} {...(surface === "thread" ? { threadRef: panelRef } : {})} />,
-      );
-    });
-    await act(() => renderer.root.findByType("button").props.onClick());
-    if (surface === "pull-requests") {
-      expect(openPullRequest).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: "/pull-requests" }));
-    } else {
-      expect(openPullRequest).toHaveBeenCalledWith(
-        panelRef,
-        expect.objectContaining({ projectId: "project", repository: "acme/app", number: 7 }),
-      );
-      expect(navigate).not.toHaveBeenCalled();
-    }
-  },
-);

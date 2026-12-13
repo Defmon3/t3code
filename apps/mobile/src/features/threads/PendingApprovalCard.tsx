@@ -113,7 +113,7 @@ function PendingApprovalCardContent(
   const [feedbackFailed, setFeedbackFailed] = useState(false);
   const isCommand = props.approval.requestKind === "command";
   const commandScrollClassName = cn(
-    "rounded-lg border border-border bg-card",
+    "grow-0 rounded-lg border border-border bg-card",
     commandExpanded ? "max-h-96" : "max-h-24",
   );
   const responseDisabled = disabled || !props.canOperateThread;
@@ -543,7 +543,6 @@ function ApprovalDetail({
   const content = (
     <ApprovalTextParts parts={parts} className={textClassName} selectable={selectable} />
   );
-  if (!scrollClassName && hiddenLength === 0) return content;
 
   return (
     <>
@@ -580,9 +579,10 @@ function ApprovalTextScroll(props: {
   return (
     <ScrollView
       ref={box}
-      className={props.className ?? "max-h-40"}
+      className={cn("grow-0", props.className ?? "max-h-40")}
       accessibilityLabel={props.accessibilityLabel}
       nestedScrollEnabled
+      alwaysBounceVertical={false}
       onContentSizeChange={
         props.fromEnd ? () => box.current?.scrollToEnd({ animated: false }) : undefined
       }

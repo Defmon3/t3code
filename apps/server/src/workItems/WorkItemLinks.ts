@@ -2,6 +2,8 @@ import {
   WorkItemLinkError,
   WorkItemLinksInput,
   normalizeWorkItemLinkKey,
+  type IssueDetail,
+  type PullRequestDetail,
   type WorkItemLink,
   type WorkItemLinkInput,
   type WorkItemLinksResult,
@@ -61,10 +63,18 @@ export class WorkItemLinks extends Context.Service<
   }
 >()("t3/workItems/WorkItemLinks") {}
 
-const make = Effect.gen(function* () {
+export const make = Effect.fn("WorkItemLinks.make")(function* <E>(
+  readItems: (
+    input: WorkItemLinkInput,
+  ) => Effect.Effect<
+    readonly [
+      Pick<IssueDetail, "tracker" | "url" | "displayKey" | "title">,
+      Pick<PullRequestDetail, "provider" | "url" | "repository" | "number" | "title">,
+    ],
+    E
+  >,
+) {
   const sql = yield* SqlClient.SqlClient;
-  const issues = yield* IssueService.IssueService;
-  const pullRequests = yield* PullRequestService.PullRequestService;
 
   const listRows = SqlSchema.findAll({
     Request: WorkItemLinksInput,
@@ -102,26 +112,9 @@ const make = Effect.gen(function* () {
       ),
     ),
     link: Effect.fn("WorkItemLinks.link")(function* (input) {
-      const issueRef = input.issue;
-      const readIssue =
-        "url" in issueRef
-          ? issues
-              .resolveUrl(issueRef.url, issueRef.projectId)
-              .pipe(
-                Effect.flatMap((resolved) =>
-                  resolved.issue === undefined
-                    ? issues.detail(resolved)
-                    : Effect.succeed(resolved.issue),
-                ),
-              )
-          : issues.detail(issueRef);
-      const [issue, pullRequest] = yield* Effect.all([
-        readIssue,
-        pullRequests.withRoutingCredential(
-          input.pullRequest,
-          pullRequests.detail(input.pullRequest),
-        ),
-      ]).pipe(Effect.mapError(failure("link", "Could not read both work items.")));
+      const [issue, pullRequest] = yield* readItems(input).pipe(
+        Effect.mapError(failure("link", "Could not read both work items.")),
+      );
       const link: WorkItemLink = {
         issue: {
           ...normalizeWorkItemLinkKey({ provider: issue.tracker, url: issue.url }),
@@ -170,4 +163,32 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(WorkItemLinks, make);
+export const layer = Layer.effect(
+  WorkItemLinks,
+  Effect.gen(function* () {
+    const issues = yield* IssueService.IssueService;
+    const pullRequests = yield* PullRequestService.PullRequestService;
+    return yield* make((input) => {
+      const issueRef = input.issue;
+      const readIssue =
+        "url" in issueRef
+          ? issues
+              .resolveUrl(issueRef.url, issueRef.projectId)
+              .pipe(
+                Effect.flatMap((resolved) =>
+                  resolved.issue === undefined
+                    ? issues.detail(resolved)
+                    : Effect.succeed(resolved.issue),
+                ),
+              )
+          : issues.detail(issueRef);
+      return Effect.all([
+        readIssue,
+        pullRequests.withRoutingCredential(
+          input.pullRequest,
+          pullRequests.detail(input.pullRequest),
+        ),
+      ]);
+    });
+  }),
+);

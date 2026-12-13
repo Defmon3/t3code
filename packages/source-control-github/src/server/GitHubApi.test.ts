@@ -5,6 +5,8 @@ import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from "effect/http";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 
 import * as GitHubApi from "./GitHubApi.ts";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
@@ -33,17 +35,15 @@ function harness(respond: (request: HttpClientRequest.HttpClientRequest) => Resp
       invalidate: () => Effect.void,
     }),
   );
-  const appSignedOut = Layer.mock(GitHubAppSignIn.GitHubAppSignIn)({
-    enabled: false,
-    token: () => Effect.succeedNone,
-    invalidate: () => Effect.void,
-  });
   const http = Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request) => {
       requests.push(request);
       return Effect.succeed(HttpClientResponse.fromWeb(request, respond(request)));
     }),
+  );
+  const appSignedOut = GitHubAppSignIn.layer.pipe(
+    Layer.provide(Layer.mergeAll(FeatureFlags.layerTest(), TestSourceControlHost.layer(), http)),
   );
   const layer = GitHubApi.layer.pipe(
     Layer.provideMerge(GitHubRest.layer),

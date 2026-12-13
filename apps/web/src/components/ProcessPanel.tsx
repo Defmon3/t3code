@@ -1,15 +1,12 @@
 import { AuthEnvironmentMaintainScope, type EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import * as Option from "effect/Option";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { ProjectFavicon } from "./ProjectFavicon";
+import { canKillTestProcess, killTestProcess } from "./ProcessPanel.actions";
 import {
   deriveProcessPanelGroups,
   formatTestCommand,
@@ -71,6 +68,7 @@ export function ProcessPanel(input: {
   readonly threads: readonly ProcessPanelThread[];
 }) {
   const gt = useGT();
+  const m = useMessages();
   const query = useEnvironmentQuery(
     serverEnvironment.processDiscovery({
       environmentId: input.environmentId,
@@ -96,20 +94,26 @@ export function ProcessPanel(input: {
     threads: input.threads,
     worktrees: query.data?.registeredProjectWorktrees ?? [],
   });
-  const status = processPanelStatus({
-    environmentConnectionPhase: input.environmentConnectionPhase,
-    hasData: query.data !== null && query.data !== undefined,
-    hasQueryError: query.error !== null && query.error !== undefined,
-    hasDataError: query.data ? Option.isSome(query.data.error) : false,
-    hasStaleData: query.data?.stale === true,
-  });
+  const status = processPanelStatus(
+    {
+      environmentConnectionPhase: input.environmentConnectionPhase,
+      hasData: query.data !== null && query.data !== undefined,
+      hasQueryError: query.error !== null && query.error !== undefined,
+      hasDataError: query.data ? Option.isSome(query.data.error) : false,
+      hasStaleData: query.data?.stale === true,
+    },
+    m,
+  );
   const diagnosticsError = query.data ? Option.getOrNull(query.data.error) : null;
-  const notice = processPanelNotice({
-    queryError: query.error,
-    diagnosticsError: diagnosticsError?.message ?? null,
-    diagnosticsWarnings: query.data?.warnings,
-    hasStaleData: query.data?.stale === true,
-  });
+  const notice = processPanelNotice(
+    {
+      queryError: query.error,
+      diagnosticsError: diagnosticsError?.message ?? null,
+      diagnosticsWarnings: query.data?.warnings,
+      hasStaleData: query.data?.stale === true,
+    },
+    m,
+  );
   async function killProcess(process: ProcessPanelEntry) {
     const processKey = `${process.pid}:${process.startTimeMs}`;
     if (signalingProcessKeysRef.current.has(processKey)) return;
@@ -124,45 +128,37 @@ export function ProcessPanel(input: {
       setSignalingProcessKeys(next);
     };
 
-    try {
-      const confirmed = await ensureLocalApi().dialogs.confirm(
-        gt`Kill test process ${{ pid: process.pid }}? This cannot be handled by the process.`,
-        { variant: "destructive" },
-      );
-      if (confirmed) {
-        const result = await signalServerProcess({
-          environmentId,
-          input: { pid: process.pid, startTimeMs: process.startTimeMs, signal: "SIGKILL" },
+    const outcome = await killTestProcess({
+      process,
+      environmentId,
+      canMaintain: canMaintainEnvironment,
+      confirm: () =>
+        ensureLocalApi().dialogs.confirm(
+          gt`Kill test process ${{ pid: process.pid }}? This cannot be handled by the process.`,
+          { variant: "destructive" },
+        ),
+      signal: signalServerProcess,
+    });
+    if (outcome.type === "completed") {
+      if (!outcome.result.signaled) {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not kill test process`,
+          description: Option.getOrElse(
+            outcome.result.message,
+            () => gt`The test process may have already exited.`,
+          ),
         });
-        if (result._tag === "Failure") {
-          if (!isAtomCommandInterrupted(result)) {
-            const error = squashAtomCommandFailure(result);
-            toastManager.add({
-              type: "error",
-              title: gt`Could not kill test process`,
-              description:
-                error instanceof Error ? error.message : gt`Failed to kill the test process.`,
-            });
-          }
-        } else {
-          if (!result.value.signaled) {
-            toastManager.add({
-              type: "error",
-              title: gt`Could not kill test process`,
-              description: Option.getOrElse(
-                result.value.message,
-                () => gt`The test process may have already exited.`,
-              ),
-            });
-          }
-          refreshProcesses();
-        }
       }
-    } catch (error) {
+      refreshProcesses();
+    } else if (outcome.type === "failed") {
       toastManager.add({
         type: "error",
         title: gt`Could not kill test process`,
-        description: error instanceof Error ? error.message : gt`Failed to kill the test process.`,
+        description:
+          outcome.error instanceof Error
+            ? outcome.error.message
+            : gt`Failed to kill the test process.`,
       });
     }
     clearSignaling();
@@ -276,7 +272,7 @@ export function ProcessPanel(input: {
                             target={gt`PID ${{ pid: process.pid }}`}
                             value={String(process.pid)}
                           />
-                          {process.signalable && canMaintainEnvironment ? (
+                          {canKillTestProcess(process, canMaintainEnvironment) ? (
                             <Button
                               aria-label={gt`Kill test process ${{ pid: process.pid }}`}
                               disabled={signalingProcessKeys.has(

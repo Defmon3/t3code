@@ -1,12 +1,16 @@
 import { threadIssueKeyOf, type ScopedThreadRef, type ThreadIssueLink } from "@t3tools/contracts";
 import { useGT, useLocale, plural, part } from "gt-react";
-import { MessageSquareIcon } from "lucide-react";
-import type { MouseEvent } from "react";
+import { MessageSquareIcon, MoreHorizontalIcon } from "lucide-react";
+import { useState, type MouseEvent } from "react";
 
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { useServerConfigs } from "~/state/entities";
+import { useProjects, useQuietThreadShell, useServerConfigs } from "~/state/entities";
+import { linkedIssuePanelTarget } from "~/lib/linkedThreadIssues";
+import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { useLinkedIssueDetail } from "~/state/issues";
+import { textDirection } from "~/textDirection";
 import { setThreadDetailsExpanded, useThreadDetailsExpanded } from "~/threadDetailsExpandedStore";
 
 import {
@@ -33,16 +37,24 @@ function LinkedIssueRow({
   compact,
   mountScope,
   onOpen,
+  onUnlink,
 }: {
   link: ThreadIssueLink;
   threadRef: ScopedThreadRef;
   compact: boolean;
   mountScope: "thread-details" | "linked-items" | "sidebar-tooltip";
   onOpen: (() => void) | undefined;
+  onUnlink: ((link: ThreadIssueLink) => void) | undefined;
 }) {
   const gt = useGT();
   const locale = useLocale();
   const configs = useServerConfigs();
+  const projects = useProjects();
+  const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuAnchor = menuPosition
+    ? { getBoundingClientRect: () => new DOMRect(menuPosition.x, menuPosition.y, 0, 0) }
+    : undefined;
   const detail = useLinkedIssueDetail(threadRef.environmentId, link, mountScope);
   const trackerPresentation = issueTrackerPresentation(link.tracker);
   const state = detail === null ? null : issueStatePresentation(detail.state);
@@ -58,9 +70,15 @@ function LinkedIssueRow({
     onClick: (event: MouseEvent<HTMLElement>) => {
       event.stopPropagation();
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      if (configs.get(threadRef.environmentId)?.environment.capabilities.issues !== true) return;
+      const target = linkedIssuePanelTarget(
+        threadRef.environmentId,
+        link,
+        projects,
+        configs.get(threadRef.environmentId)?.environment.capabilities.issues === true,
+      );
+      if (target === null) return;
       event.preventDefault();
-      useRightPanelStore.getState().openIssue(threadRef, link);
+      useRightPanelStore.getState().openIssue(threadRef, target);
       onOpen?.();
     },
   };
@@ -152,7 +170,7 @@ function LinkedIssueRow({
       />
     </>
   );
-  return compact ? (
+  const content = compact ? (
     <div className="pb-1.5">
       <SharedTooltipTrigger
         render={<ThreadDetailsControl part="title" render={<a {...anchorProps} />} />}
@@ -166,7 +184,12 @@ function LinkedIssueRow({
         className="w-80 max-w-[calc(100vw-2rem)]"
       >
         {glyph}
-        <span className="min-w-0 flex-1 line-clamp-2 whitespace-normal leading-4.5">{title}</span>
+        <span
+          className="min-w-0 flex-1 line-clamp-2 whitespace-normal text-start leading-4.5"
+          dir={textDirection(title)}
+        >
+          {title}
+        </span>
       </SharedTooltipTrigger>
       <div className="flex h-5 min-w-0 items-center gap-1.5 ps-9 pe-2.5 text-xs text-muted-foreground">
         <span aria-hidden className="shrink-0 tabular-nums">
@@ -187,6 +210,36 @@ function LinkedIssueRow({
       {lines}
     </a>
   );
+  if (onUnlink === undefined) return content;
+  return (
+    <div
+      className="relative flex min-w-0 items-center"
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setMenuPosition({ x: event.clientX, y: event.clientY });
+        setMenuOpen(true);
+      }}
+    >
+      <div className="min-w-0 flex-1">{content}</div>
+      <Menu
+        open={menuOpen}
+        onOpenChange={(open) => {
+          setMenuOpen(open);
+          if (!open) setMenuPosition(null);
+        }}
+      >
+        <MenuTrigger
+          render={<Button size="icon-xs" variant="ghost" aria-label={gt`Unlink from thread`} />}
+        >
+          <MoreHorizontalIcon className="size-3.5" />
+        </MenuTrigger>
+        <MenuPopup anchor={menuAnchor}>
+          <MenuItem onClick={() => onUnlink(link)}>{gt`Unlink from thread`}</MenuItem>
+        </MenuPopup>
+      </Menu>
+    </div>
+  );
 }
 
 export function ThreadDetailsIssueRows({
@@ -195,12 +248,14 @@ export function ThreadDetailsIssueRows({
   compact = true,
   mountScope = "thread-details",
   onOpen,
+  onUnlink,
 }: {
   links: ReadonlyArray<ThreadIssueLink>;
   threadRef: ScopedThreadRef;
   compact?: boolean;
   mountScope?: "thread-details" | "linked-items" | "sidebar-tooltip";
   onOpen?: () => void;
+  onUnlink?: ((link: ThreadIssueLink) => void) | undefined;
 }) {
   const expanded = useThreadDetailsExpanded(compact ? threadRef : null, "issues");
   const row = (link: ThreadIssueLink) => (
@@ -211,6 +266,7 @@ export function ThreadDetailsIssueRows({
       compact={compact}
       mountScope={mountScope}
       onOpen={onOpen}
+      onUnlink={onUnlink}
     />
   );
   const [first, ...rest] = links;
@@ -230,4 +286,9 @@ export function ThreadDetailsIssueRows({
       />
     </>
   );
+}
+
+export function ThreadDetailsThreadIssueRows({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const links = useQuietThreadShell(threadRef)?.issues ?? [];
+  return <ThreadDetailsIssueRows links={links} threadRef={threadRef} />;
 }

@@ -5,7 +5,7 @@ import {
   buildComposerPathMenuItems,
   isComposerPathMenuLoading,
   serializeComposerIssueMention,
-} from "./ComposerCommandMenu";
+} from "./ComposerCommandMenu.logic";
 
 const issue = {
   tracker: IssueTrackerKind.make("github"),

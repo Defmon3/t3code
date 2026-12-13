@@ -1,8 +1,8 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - observes the children the launcher spawns with Node built-ins.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- observes the children the launcher spawns with Node built-ins.
 import type * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - the free-space probe is a plain Promise callback.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the free-space probe is a plain Promise callback.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - models the service manager reading disk through the launcher's Promise callback.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- models the service manager reading disk through the launcher's Promise callback.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeSqlite from "node:sqlite";
 
@@ -12,7 +12,9 @@ import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Fiber from "effect/Fiber";
 import * as Path from "effect/Path";
+import * as PosixFileSystem from "@t3tools/shared/testing/posixFileSystem";
 import { vi } from "vite-plus/test";
 
 import {
@@ -43,46 +45,59 @@ import {
 } from "./cloud/serviceProtocol.ts";
 
 const spawnedChildren = vi.hoisted((): Array<NodeChildProcess.ChildProcess> => []);
-const runtimeSources = vi.hoisted(() => new Map<string, string>());
+const runtimeCommands = vi.hoisted(
+  () =>
+    new Map<
+      string,
+      {
+        readonly executable: string;
+        readonly source: string;
+      }
+    >(),
+);
 const spawnHook = vi.hoisted(() => ({
   current: undefined as ((child: NodeChildProcess.ChildProcess) => void) | undefined,
 }));
 
-const failRm = vi.hoisted(() => ({ path: undefined as string | undefined }));
-
-const slowRm = vi.hoisted(() => ({
-  path: undefined as string | undefined,
-  started: undefined as (() => void) | undefined,
-  wait: undefined as Promise<void> | undefined,
+vi.mock("node:fs/promises", async (importOriginal) => ({
+  ...(await importOriginal<typeof NodeFSP>()),
 }));
-
-vi.mock("node:fs/promises", async (importOriginal) => {
-  const actual = await importOriginal<typeof NodeFSP>();
-  const rm: typeof actual.rm = async (path, options) => {
-    if (path === slowRm.path) {
-      slowRm.started?.();
-      await slowRm.wait;
-    }
-    return path === failRm.path
-      ? Promise.reject(Object.assign(new Error("EACCES"), { code: "EACCES" }))
-      : actual.rm(path, options);
-  };
-  return { ...actual, rm };
-});
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof NodeChildProcess>();
+  const { promisify } = await import("node:util");
   const spawn = (...args: Parameters<typeof actual.spawn>) => {
-    const source = runtimeSources.get(args[0]);
+    const runtime = runtimeCommands.get(args[0].replaceAll("\\", "/"));
     const child =
-      source === undefined
+      runtime === undefined
         ? actual.spawn(...args)
-        : actual.spawn(args[0], [source, ...(args[1] ?? [])], args[2]);
+        : actual.spawn(runtime.executable, [runtime.source, ...(args[1] ?? [])], args[2]);
     spawnedChildren.push(child);
     spawnHook.current?.(child);
     return child;
   };
-  return { ...actual, spawn: spawn as typeof actual.spawn };
+  const execFile = Object.assign(
+    (...args: Parameters<typeof actual.execFile>) => actual.execFile(...args),
+    {
+      [Symbol.for("nodejs.util.promisify.custom")]: (
+        command: string,
+        args: ReadonlyArray<string>,
+        options: NodeChildProcess.ExecFileOptions,
+      ) => {
+        const runtime = runtimeCommands.get(command);
+        return promisify(actual.execFile)(
+          runtime?.executable ?? command,
+          runtime === undefined ? args : [runtime.source, ...args],
+          options,
+        );
+      },
+    },
+  );
+  return {
+    ...actual,
+    spawn: spawn as typeof actual.spawn,
+    execFile,
+  };
 });
 
 const writeSparseFile = (filePath: string, size: number) =>
@@ -102,12 +117,15 @@ it("orders exact semantic versions without treating build metadata as precedence
   assert.equal(compareExactServiceVersions("2.0.0+one", "2.0.0+two"), 0);
 });
 
-const unitPlan = (root: string, version: string) => ({
-  program: [`${root}/runtime/versions/${version}/t3`, "__service-launcher"],
-  baseDir: root,
-  logPath: `${root}/logs/boot-service.log`,
-  unitPath: `${root}/unit/t3code.service`,
-});
+const unitPlan = (root: string, version: string) => {
+  const baseDir = root.replaceAll("\\", "/");
+  return {
+    program: [`${baseDir}/runtime/versions/${version}/t3`, "__service-launcher"],
+    baseDir,
+    logPath: `${baseDir}/logs/boot-service.log`,
+    unitPath: `${baseDir}/unit/t3code.service`,
+  };
+};
 
 const writeFakeRuntime = (
   fs: FileSystem.FileSystem,
@@ -118,14 +136,27 @@ const writeFakeRuntime = (
   Effect.gen(function* () {
     const windows = HostProcess.Platform.defaultValue() === "win32";
     const entryPath = path.join(versionDir, windows ? "t3.exe" : "t3");
+    const source = [
+      'import { createRequire as fixtureCreateRequire } from "node:module";',
+      "const require = fixtureCreateRequire(import.meta.url);",
+      childSource,
+      'process.on("message", (message) => {',
+      '  if (message?.type !== "stop") return;',
+      '  if (process.listenerCount("SIGTERM") > 0) process.emit("SIGTERM");',
+      "  else process.exit(0);",
+      "});",
+    ].join("\n");
     yield* fs.makeDirectory(versionDir, { recursive: true });
     if (windows) {
       const sourcePath = path.join(versionDir, "runtime.mjs");
       yield* fs.copyFile(process.execPath, entryPath);
-      yield* fs.writeFileString(sourcePath, childSource);
-      runtimeSources.set(entryPath, sourcePath);
+      yield* fs.writeFileString(sourcePath, source);
+      runtimeCommands.set(entryPath.replaceAll("\\", "/"), {
+        executable: entryPath,
+        source: sourcePath,
+      });
     } else {
-      yield* fs.writeFileString(entryPath, `#!${process.execPath}\n${childSource}`);
+      yield* fs.writeFileString(entryPath, `#!${process.execPath}\n${source}`);
       yield* fs.chmod(entryPath, 0o755);
     }
     yield* fs.writeFileString(
@@ -475,16 +506,23 @@ setInterval(() => {}, 1_000);
           type: "as",
           data: [`${managerUnitDir}.control`, managerUnitDir, "/usr/lib/systemd/user"],
         });
-        yield* fs.writeFileString(
-          path.join(bin, "busctl"),
-          `#!/bin/sh\nprintf '%s\\n' '${unitPathJson}'\n`,
+        for (const [command, source] of [
+          ["busctl", `process.stdout.write(${JSON.stringify(`${unitPathJson}\n`)});`],
+          [
+            "systemctl",
+            `import { appendFileSync } from "node:fs"; appendFileSync(${JSON.stringify(path.join(root, "reloads"))}, "reload\\n");`,
+          ],
+        ] as const) {
+          const sourcePath = path.join(bin, `${command}.mjs`);
+          yield* fs.writeFileString(sourcePath, source);
+          runtimeCommands.set(command, { executable: process.execPath, source: sourcePath });
+        }
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            runtimeCommands.delete("busctl");
+            runtimeCommands.delete("systemctl");
+          }),
         );
-        yield* fs.writeFileString(
-          path.join(bin, "systemctl"),
-          `#!/bin/sh\n[ "$*" = "--user daemon-reload" ] && echo reload >> '${path.join(root, "reloads")}'\n`,
-        );
-        yield* fs.chmod(path.join(bin, "busctl"), 0o755);
-        yield* fs.chmod(path.join(bin, "systemctl"), 0o755);
         yield* writeFakeRuntime(
           fs,
           path,
@@ -515,7 +553,7 @@ setInterval(() => {}, 1_000);
 
         assert.equal(yield* fs.readFileString(unitPath), render("1.1.0"));
         assert.equal(yield* fs.readFileString(path.join(root, "reloads")), "reload\n");
-      }),
+      }).pipe(Effect.provide(PosixFileSystem.layer)),
   );
 
   it.effect("adopts a legacy install record without rewriting it", () =>
@@ -769,35 +807,50 @@ process.exit(0);
         { stateDirOwnerPollMs: 10 },
       );
       let completed = false;
-      const running = launcher.run().finally(() => {
-        completed = true;
-      });
-      yield* Effect.promise(() => refused.promise);
+      const running = yield* Effect.forkScoped(
+        Effect.promise(() => launcher.run()).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              completed = true;
+            }),
+          ),
+        ),
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(() => launcher.stop("SIGTERM")));
+      yield* Effect.raceFirst(
+        Effect.promise(() => refused.promise),
+        Fiber.join(running),
+      );
       assert.isFalse(completed);
       // An idle launcher must not make an SSH launch wait for a server it is not starting.
       assert.isFalse(yield* Effect.promise(() => serviceLauncherIsServing(root)));
       otherOwner.close();
-      yield* Effect.promise(() => owned.promise);
+      yield* Effect.raceFirst(
+        Effect.promise(() => owned.promise),
+        Fiber.join(running),
+      );
       assert.isTrue(yield* Effect.promise(() => serviceLauncherIsServing(root)));
       yield* Effect.promise(() => launcher.stop("SIGTERM"));
-      yield* Effect.promise(() => running);
+      yield* Fiber.join(running);
       assert.strictEqual(spawnedChildren.length - spawnsBefore, 2);
     }),
   );
 
   it.effect(
-    "keeps a pending update while owned and rolls a failed resumed trial back to the other owner's writes",
+    "keeps a pending update while owned and preserves the owner's writes after interrupted backup cleanup",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-reclaim-update-" });
         const statePath = path.join(root, "runtime", "service-state.json");
+        const backupDir = path.join(root, "runtime", "db-backup", "update-1");
         const ownerPath = path.join(root, "userdata", "server-owner.sqlite");
         const databasePath = path.join(root, "userdata", "state.sqlite");
         const startsPath = path.join(root, "starts.log");
         yield* fs.makeDirectory(path.dirname(ownerPath), { recursive: true });
         yield* fs.writeFileString(databasePath, "before update");
+        yield* fs.writeFileString(`${databasePath}-wal`, "old WAL");
         for (const version of ["1.0.0", "1.1.0"]) {
           yield* writeFakeRuntime(
             fs,
@@ -859,24 +912,49 @@ process.exit(0);
           yield* Effect.promise(() => readServiceState(statePath)),
           { stateDirOwnerPollMs: 10 },
         );
-        const running = launcher.run();
-        yield* Effect.promise(() => refused.promise);
+        // Interrupt recursive cleanup after it has removed only the main database.
+        const rm = NodeFSP.rm;
+        using cleanup = vi.spyOn(NodeFSP, "rm").mockImplementation(async (target, options) => {
+          if (options?.recursive && typeof target === "string" && target.startsWith(backupDir)) {
+            const main = path.join(target, "database");
+            if (NodeFS.existsSync(main)) {
+              await rm(main);
+              throw new Error("Interrupted backup cleanup");
+            }
+          }
+          return rm(target, options);
+        });
+        const running = yield* Effect.forkScoped(Effect.promise(() => launcher.run()));
+        yield* Effect.addFinalizer(() => Effect.promise(() => launcher.stop("SIGTERM")));
+        yield* Effect.raceFirst(
+          Effect.promise(() => refused.promise),
+          Fiber.join(running),
+        );
+        cleanup.mockRestore();
         const idle = yield* Effect.promise(() => readServiceState(statePath));
-        assert.strictEqual(idle.activeVersion, "1.0.0");
-        assert.strictEqual(idle.update?.status, "pending");
-        assert.isFalse(yield* fs.exists(path.join(root, "runtime", "db-backup", "update-1")));
+        const backupPublished = yield* fs.exists(backupDir);
+        const stagedWal = yield* fs.exists(path.join(`${backupDir}.staging`, "database-wal"));
 
         yield* fs.writeFileString(databasePath, "written by the other owner");
+        yield* fs.remove(`${databasePath}-wal`);
         otherOwner.close();
-        yield* Effect.promise(() => active.promise);
+        yield* Effect.raceFirst(
+          Effect.promise(() => active.promise),
+          Fiber.join(running),
+        );
         yield* Effect.promise(() => launcher.stop("SIGTERM"));
-        yield* Effect.promise(() => running);
+        yield* Fiber.join(running);
 
         const state = yield* Effect.promise(() => readServiceState(statePath));
+        assert.isFalse(backupPublished);
+        assert.isTrue(stagedWal);
+        assert.strictEqual(idle.activeVersion, "1.0.0");
+        assert.strictEqual(idle.update?.status, "pending");
         assert.strictEqual(state.activeVersion, "1.0.0");
         assert.strictEqual(state.update?.status, "rolled-back");
         assert.strictEqual(yield* fs.readFileString(startsPath), "1.1.0\n1.0.0\n");
         assert.strictEqual(yield* fs.readFileString(databasePath), "written by the other owner");
+        assert.isFalse(yield* fs.exists(`${databasePath}-wal`));
       }),
   );
 
@@ -888,7 +966,12 @@ process.exit(0);
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service 100% & <test>-" });
+      const root = yield* fs.makeTempDirectoryScoped({
+        prefix:
+          HostProcess.Platform.defaultValue() === "win32"
+            ? "t3-service 100% & test-"
+            : "t3-service 100% & <test>-",
+      });
       const statePath = path.join(root, "runtime", "service-state.json");
       const databasePath = path.join(root, "userdata", "state.sqlite");
       const activatedPath = path.join(root, "activated");
@@ -1221,7 +1304,6 @@ if (context.update?.status === "pending") {
         const databasePath = path.join(root, "userdata", "state.sqlite");
         const observationsPath = path.join(root, "observations.json");
         yield* fs.makeDirectory(path.dirname(databasePath), { recursive: true });
-        // SQLite keeps -wal beside the symlink's target, so the backup must restore it there.
         yield* fs.symlink("actual.sqlite", databasePath);
         const seed = new NodeSqlite.DatabaseSync(databasePath);
         seed.exec(`

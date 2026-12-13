@@ -26,11 +26,13 @@ import {
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemJson,
+  PendingApprovalDetails,
   withMessageSenderNote,
 } from "./orchestrationV2.ts";
 
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
 
+const decodePendingApprovalDetails = Schema.decodeUnknownSync(PendingApprovalDetails);
 const decodeOrchestrationV2TurnItemJson = Schema.decodeUnknownSync(OrchestrationV2TurnItemJson);
 const encodeOrchestrationV2TurnItemJson = Schema.encodeSync(OrchestrationV2TurnItemJson);
 const encodeOrchestrationV2TurnItemWire = Schema.encodeSync(
@@ -88,6 +90,21 @@ describe("orchestration V2 contracts", () => {
     const wire = encodeOrchestrationV2TurnItemWire(item);
     expect(wire).toEqual(stored);
     expect(decodeOrchestrationV2TurnItemJson(wire)).toEqual(item);
+    const details = decodePendingApprovalDetails({
+      request: {
+        id: stored.requestId,
+        nodeId: "approval-node",
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "command",
+        status: "pending",
+        responseCapability: { type: "message" },
+        createdAt: now,
+        resolvedAt: null,
+      },
+      item,
+    });
+    expect(details?.item).toEqual(item);
   });
 
   it("decodes thread event types from a newer server as skippable items", () => {

@@ -84,6 +84,9 @@ import CleanMessageSearchIndex from "./Migrations/130_CleanMessageSearchIndex.ts
 import WorkflowRunResultPreviews from "./Migrations/131_WorkflowRunResultPreviews.ts";
 import DropCommandReceiptSequenceIndex from "./Migrations/132_DropCommandReceiptSequenceIndex.ts";
 import StripStoredToolOutputImageBytes from "./Migrations/133_StripStoredToolOutputImageBytes.ts";
+import RefreshLinkLabelSearchText from "./Migrations/134_RefreshLinkLabelSearchText.ts";
+import ScheduledTaskGateScript from "./Migrations/135_ScheduledTaskGateScript.ts";
+import DropUnusedNodeAndTurnItemIndexes from "./Migrations/136_DropUnusedNodeAndTurnItemIndexes.ts";
 import { reconciledV2PreviewHistory } from "./reconcileV2PreviewMigration.ts";
 
 const seedPreview = Effect.gen(function* () {
@@ -176,6 +179,9 @@ const nightlyMigrations = [
   ["WorkflowRunResultPreviews", WorkflowRunResultPreviews],
   ["DropCommandReceiptSequenceIndex", DropCommandReceiptSequenceIndex],
   ["StripStoredToolOutputImageBytes", StripStoredToolOutputImageBytes],
+  ["RefreshLinkLabelSearchText", RefreshLinkLabelSearchText],
+  ["ScheduledTaskGateScript", ScheduledTaskGateScript],
+  ["DropUnusedNodeAndTurnItemIndexes", DropUnusedNodeAndTurnItemIndexes],
 ] as const;
 
 const expectedWorkItemLink = (issueUrl: string, pullRequestUrl: string) => ({
@@ -192,7 +198,8 @@ const expectedWorkItemLink = (issueUrl: string, pullRequestUrl: string) => ({
 
 describe("V2 preview upgrade", () => {
   it.effect.each([
-    2, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 45, 46, 59, 73,
+    2, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 45, 46, 59, 73, 74, 75,
+    76,
   ])("rebases a valid nightly migration prefix of length %s", (prefixLength) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -250,7 +257,8 @@ describe("V2 preview upgrade", () => {
   );
 
   it.effect.each([
-    70, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 108, 109, 110, 124,
+    70, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 108, 109, 110, 124, 138,
+    140,
   ])("appends nightly migrations without rewriting fork history through %s", (installedId) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

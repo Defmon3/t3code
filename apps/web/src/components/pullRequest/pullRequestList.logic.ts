@@ -80,7 +80,6 @@ function normalizeLogin(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-// Folding alone composes a stored "cafe\u0301" into "café", which "cafe" no longer reaches.
 function filterQueryMatcher(query: string): (value: string) => boolean {
   const plain = query.trim().toLowerCase();
   const folded = foldPullRequestCompletionSearch(query.trim());

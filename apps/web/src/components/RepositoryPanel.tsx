@@ -27,17 +27,9 @@ import { IssueRow } from "./issue/IssueRow";
 import { Input } from "./ui/input";
 import { ThreadPullRequestsPanel } from "./pullRequest/ThreadPullRequestsPanel";
 import { Button } from "./ui/button";
+import { repositoryViewFromKey } from "./RepositoryPanel.logic";
 
 const GitHistoryPanel = lazy(() => import("./GitHistoryPanel"));
-
-export function repositoryViewFromKey(view: RepositoryView, key: string): RepositoryView | null {
-  const index = views.indexOf(view);
-  if (key === "ArrowRight") return views[(index + 1) % views.length] ?? null;
-  if (key === "ArrowLeft") return views[(index + views.length - 1) % views.length] ?? null;
-  if (key === "Home") return views[0] ?? null;
-  if (key === "End") return views.at(-1) ?? null;
-  return null;
-}
 
 interface RepositoryPanelProps {
   readonly environmentId: EnvironmentId;

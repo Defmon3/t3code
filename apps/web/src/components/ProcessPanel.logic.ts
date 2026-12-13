@@ -1,6 +1,9 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type { ProjectIconOverride } from "@t3tools/contracts";
 import { formatTestCommand, isTestCommand } from "@t3tools/shared/testCommand";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "~/i18n/messages";
 
 export { formatTestCommand, isTestCommand };
 export type { TestCommandDisplay } from "@t3tools/shared/testCommand";
@@ -57,14 +60,17 @@ interface AttributionCandidate extends Attribution {
   readonly normalizedCwd: string;
 }
 
-export function processPanelStatus(input: {
-  readonly environmentConnectionPhase: EnvironmentConnectionPhase;
-  readonly hasData: boolean;
-  readonly hasQueryError: boolean;
-  readonly hasDataError: boolean;
-  readonly hasStaleData: boolean;
-}): {
-  readonly label: "Live" | "Connecting" | "Stale" | "Unavailable";
+export function processPanelStatus(
+  input: {
+    readonly environmentConnectionPhase: EnvironmentConnectionPhase;
+    readonly hasData: boolean;
+    readonly hasQueryError: boolean;
+    readonly hasDataError: boolean;
+    readonly hasStaleData: boolean;
+  },
+  resolve: MessageResolver = m,
+): {
+  readonly label: string;
   readonly tone: "live" | "muted" | "warning" | "error";
 } {
   if (
@@ -73,30 +79,37 @@ export function processPanelStatus(input: {
     input.environmentConnectionPhase === "error" ||
     input.environmentConnectionPhase === "unsupported"
   ) {
-    return { label: "Unavailable", tone: "error" };
+    return { label: resolve(msg("Unavailable")), tone: "error" };
   }
   if (
     input.environmentConnectionPhase === "connecting" ||
     input.environmentConnectionPhase === "reconnecting"
   ) {
-    return { label: "Connecting", tone: "muted" };
+    return { label: resolve(msg("Connecting")), tone: "muted" };
   }
-  if (input.hasStaleData) return { label: "Stale", tone: "warning" };
-  if (input.hasQueryError || input.hasDataError) return { label: "Unavailable", tone: "error" };
-  if (!input.hasData) return { label: "Connecting", tone: "muted" };
-  return { label: "Live", tone: "live" };
+  if (input.hasStaleData) return { label: resolve(msg("Stale")), tone: "warning" };
+  if (input.hasQueryError || input.hasDataError) {
+    return { label: resolve(msg("Unavailable")), tone: "error" };
+  }
+  if (!input.hasData) return { label: resolve(msg("Connecting")), tone: "muted" };
+  return { label: resolve(msg("Live")), tone: "live" };
 }
 
-export function processPanelNotice(input: {
-  readonly queryError: string | null;
-  readonly diagnosticsError: string | null;
-  readonly diagnosticsWarnings?: readonly string[] | undefined;
-  readonly hasStaleData: boolean;
-}): { readonly message: string; readonly tone: "warning" | "error" } | null {
+export function processPanelNotice(
+  input: {
+    readonly queryError: string | null;
+    readonly diagnosticsError: string | null;
+    readonly diagnosticsWarnings?: readonly string[] | undefined;
+    readonly hasStaleData: boolean;
+  },
+  resolve: MessageResolver = m,
+): { readonly message: string; readonly tone: "warning" | "error" } | null {
   if (input.hasStaleData && input.diagnosticsError) {
     return {
       tone: "warning",
-      message: `Showing the last successful test discovery. ${input.diagnosticsError}`,
+      message: resolve(
+        msg`Showing the last successful test discovery. ${{ error: input.diagnosticsError }}`,
+      ),
     };
   }
   const message = input.queryError ?? input.diagnosticsError;

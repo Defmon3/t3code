@@ -1,7 +1,7 @@
 import * as Dialog from "../components/ui/Dialog";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
-import { useServerConfigs } from "./entities";
+import { useEnvironmentServerConfig } from "./entities";
 import {
   questionAttachmentDraftKey,
   questionAttachmentDraftPrefix,
@@ -232,11 +232,11 @@ export function useSelectedThreadRequests() {
     "custom hook approval response",
   );
   const hookApprovalRequests = useAtomValue(pendingHookApprovalRequestsAtom);
-  const questionServerConfigs = useServerConfigs();
+  const questionServerConfig = useEnvironmentServerConfig(
+    selectedThreadShell?.environmentId ?? null,
+  );
   const supportsTimedApproval = hasHookApprovalGrantsCapability(
-    selectedThreadShell
-      ? questionServerConfigs.get(selectedThreadShell.environmentId)?.environment.capabilities
-      : null,
+    selectedThreadShell ? questionServerConfig?.environment.capabilities : null,
   );
   const pendingRequests = useSelectedThreadPendingRequests();
   const userInputDraftsByRequestKey = useAtomValue(userInputDraftsByRequestKeyAtom);
@@ -300,7 +300,7 @@ export function useSelectedThreadRequests() {
             const uploadInput = {
               environmentId: selectedThreadShell.environmentId,
               attachments,
-              serverConfig: questionServerConfigs.get(selectedThreadShell.environmentId) ?? null,
+              serverConfig: questionServerConfig,
               states: uploadStates,
             };
             return [
@@ -310,8 +310,7 @@ export function useSelectedThreadRequests() {
                 attachmentCount: attachments.length,
                 attachmentsBlocked:
                   (attachments.length > 0 &&
-                    questionServerConfigs.get(selectedThreadShell.environmentId)?.environment
-                      .capabilities.questionAttachments !== true) ||
+                    questionServerConfig?.environment.capabilities.questionAttachments !== true) ||
                   (preparationCounts[key] ?? 0) > 0 ||
                   composerAttachmentsStillUploading(uploadInput) ||
                   composerAttachmentUploadBlockReason({

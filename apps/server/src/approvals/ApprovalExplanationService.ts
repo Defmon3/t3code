@@ -166,16 +166,12 @@ const make = Effect.gen(function* () {
               ),
             ),
           ),
-          Effect.flatMap((value) =>
-            readCommand(input).pipe(
-              Effect.map((current) =>
-                current === undefined ||
-                current === "not_command" ||
-                encodeCommandSnapshot(current) !== snapshot
-                  ? unavailable
-                  : value,
-              ),
-            ),
+          Effect.zipWith(readCommand(input), (value, current) =>
+            current === undefined ||
+            current === "not_command" ||
+            encodeCommandSnapshot(current) !== snapshot
+              ? unavailable
+              : value,
           ),
           Effect.catchCauseIf(
             (cause) => !Cause.hasInterruptsOnly(cause),

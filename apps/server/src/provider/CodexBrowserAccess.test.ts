@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Verify native Ed25519 signatures with the public key given to the browser host.
+// oxlint-disable effecttsgo/node-builtin-import -- Verify native Ed25519 signatures with the public key given to the browser host.
 import * as NodeCrypto from "node:crypto";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";

@@ -1,4 +1,6 @@
 import type { VcsHistoryRef } from "@t3tools/contracts";
+import { msg } from "gt-react";
+import { type MessageResolver, m } from "../../i18n/messages";
 
 export type GitHistorySyncAction = "fetch" | "pull" | "push";
 
@@ -11,12 +13,13 @@ export interface GitHistorySyncActionState {
 
 export function resolveGitHistorySyncActions(
   selectedRef: VcsHistoryRef | null,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<GitHistorySyncActionState> {
   if (selectedRef === null) {
     return (["fetch", "pull", "push"] as const).map((action) => ({
       action,
       disabled: true,
-      tooltip: "Select a branch to sync.",
+      tooltip: resolve(msg("Select a branch to sync.")),
       count: 0,
     }));
   }
@@ -31,27 +34,32 @@ export function resolveGitHistorySyncActions(
   ): GitHistorySyncActionState => ({
     action,
     disabled: true,
-    tooltip,
+    tooltip: resolve(tooltip),
     count: 0,
   });
 
   const fetch = selectedRef.isTag
-    ? unavailable("fetch", "Select a branch or remote ref to fetch.")
+    ? unavailable("fetch", msg("Select a branch or remote ref to fetch."))
     : isLocalBranch && !hasUpstream
-      ? unavailable("fetch", "The selected branch has no upstream remote.")
-      : { action: "fetch" as const, disabled: false, tooltip: "Fetch selected remote.", count: 0 };
+      ? unavailable("fetch", msg("The selected branch has no upstream remote."))
+      : {
+          action: "fetch" as const,
+          disabled: false,
+          tooltip: resolve(msg("Fetch selected remote.")),
+          count: 0,
+        };
   if (!isLocalBranch) {
     return [
       fetch,
-      unavailable("pull", "Pull is available only for local branches with an upstream."),
-      unavailable("push", "Push is available only for local branches with an upstream."),
+      unavailable("pull", msg("Pull is available only for local branches with an upstream.")),
+      unavailable("push", msg("Push is available only for local branches with an upstream.")),
     ];
   }
   if (!hasUpstream) {
     return [
       fetch,
-      unavailable("pull", "The selected branch has no upstream configured."),
-      unavailable("push", "Publish is not available for branches without an upstream."),
+      unavailable("pull", msg("The selected branch has no upstream configured.")),
+      unavailable("push", msg("Publish is not available for branches without an upstream.")),
     ];
   }
   return [
@@ -60,13 +68,18 @@ export function resolveGitHistorySyncActions(
       ? {
           action: "pull",
           disabled: false,
-          tooltip: "Fast-forward selected branch.",
+          tooltip: resolve(msg("Fast-forward selected branch.")),
           count: behindCount,
         }
-      : unavailable("pull", "The selected branch is up to date."),
+      : unavailable("pull", msg("The selected branch is up to date.")),
     aheadCount > 0
-      ? { action: "push", disabled: false, tooltip: "Push selected branch.", count: aheadCount }
-      : unavailable("push", "No commits to push."),
+      ? {
+          action: "push",
+          disabled: false,
+          tooltip: resolve(msg("Push selected branch.")),
+          count: aheadCount,
+        }
+      : unavailable("push", msg("No commits to push.")),
   ];
 }
 
@@ -94,5 +107,6 @@ export function gitHistorySolvePrompt(input: {
   readonly upstreamName: string;
   readonly error: string;
 }): string {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- This prompt is sent to the agent in English.
   return `Resolve the Git ${input.action} failure.\n\ncwd: ${input.cwd}\nbranch: ${input.refName}\nupstream: ${input.upstreamName}\naction: ${input.action}\nerror: ${input.error.replace(/[\r\n]+/g, " ").trim()}`;
 }

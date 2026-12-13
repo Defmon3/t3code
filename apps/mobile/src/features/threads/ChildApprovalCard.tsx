@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/hook-approvals";
 import { type ApprovalResponder } from "@t3tools/client-runtime/state/thread-requests";
 import { useState } from "react";
+import { T, useGT } from "gt-react-native";
 import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -21,6 +22,7 @@ export function ChildApprovalCard({
   readonly threadRef: ScopedThreadRef;
   readonly canOperateThread: boolean;
 }) {
+  const gt = useGT();
   const { entries, failed } = useAtomValue(childApprovals.pending(threadRef));
   const entry = entries[0];
   if (!entry && failed.length === 0) return null;
@@ -31,9 +33,11 @@ export function ChildApprovalCard({
       ) : null}
       {failed.length > 0 ? (
         <>
-          <Text>Could not load subagent approval.</Text>
+          <Text>
+            <T>Could not load subagent approval.</T>
+          </Text>
           <Button
-            label="Retry"
+            label={gt`Retry`}
             onPress={() => {
               for (const target of failed)
                 appAtomRegistry.refresh(
@@ -93,7 +97,11 @@ function ChildApproval({
         respondingApprovalId={responding ? entry.approval.requestId : null}
         onRespond={respond}
       />
-      {failed ? <Text accessibilityRole="alert">Approval response failed. Try again.</Text> : null}
+      {failed ? (
+        <Text accessibilityRole="alert">
+          <T>Approval response failed. Try again.</T>
+        </Text>
+      ) : null}
     </>
   );
 }

@@ -97,7 +97,7 @@ describe("environment summary subscriptions", () => {
     }
   });
 
-  it("supports issues only from the primary environment and ignores config refreshes", () => {
+  it("supports issues across environments and ignores config refreshes", () => {
     const h = harness();
     const issues = (supported: boolean, cwd = "/workspace") =>
       ({
@@ -125,7 +125,7 @@ describe("environment summary subscriptions", () => {
     const stop = h.registry.subscribe(h.issuesSupportedAtom, () => changes++);
     try {
       h.registry.set(h.configs(SECOND), issues(true));
-      expect(h.registry.get(h.issuesSupportedAtom)).toBe(false);
+      expect(h.registry.get(h.issuesSupportedAtom)).toBe(true);
       h.registry.set(h.configs(FIRST), issues(true));
       expect(h.registry.get(h.issuesSupportedAtom)).toBe(true);
       const settled = changes;
@@ -135,6 +135,8 @@ describe("environment summary subscriptions", () => {
       }
       expect(changes).toBe(settled);
       h.registry.set(h.configs(FIRST), null);
+      expect(h.registry.get(h.issuesSupportedAtom)).toBe(true);
+      h.registry.set(h.configs(SECOND), null);
       expect(h.registry.get(h.issuesSupportedAtom)).toBe(false);
     } finally {
       stop();

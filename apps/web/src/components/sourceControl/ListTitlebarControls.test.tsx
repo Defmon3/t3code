@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act } from "../../../test/act";
 import { LayersIcon } from "lucide-react";
 import { create } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
@@ -37,7 +37,6 @@ it("leaves find in an editor alone but focuses the list from elsewhere", async (
   }
   vi.stubGlobal("window", events);
   vi.stubGlobal("HTMLElement", Editable);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   function Probe({ active = true }: { active?: boolean }) {
     useListSearchShortcut({
       active,

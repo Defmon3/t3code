@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- resolves the fixture agent script at module load and reads its request log from a temp dir
 import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
 import * as NodeURL from "node:url";
@@ -45,7 +45,7 @@ const setProcessEnv = (name: string, value: string) => {
 };
 
 describe("AcpSessionRuntime", () => {
-  it.live("keeps owned detached ACP processes hidden while starting a session", () =>
+  it.live("keeps owned ACP processes hidden while starting a session", () =>
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const hostPlatform = yield* HostProcess.Platform;
@@ -65,7 +65,7 @@ describe("AcpSessionRuntime", () => {
                   return yield* Effect.die(new Error("Expected a standard ACP startup command"));
                 }
                 expect(command.options).toMatchObject({
-                  detached: true,
+                  detached: hostPlatform !== "win32",
                   windowsHide: true,
                   shell: false,
                 });

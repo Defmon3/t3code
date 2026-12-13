@@ -92,15 +92,6 @@ function urlReference(token: string, source: IssueReferenceSource): IssueReferen
   return path?.[1] === undefined ? null : toReference(source, path[1], Number(path[2]));
 }
 
-/**
- * Every issue the change request's title and body point at, in the order they are written.
- *
- * These are citations and never closures: only the host knows what merging will actually close,
- * so a reference read out of the words says the change mentions an issue and no more than that.
- *
- * A link whose URL is not an issue is removed before the numbers are scanned, so the fragment of
- * an ordinary URL never reads as one.
- */
 export function parseIssueReferences(
   source: IssueReferenceSource,
   include: (reference: IssueReference) => boolean = () => true,

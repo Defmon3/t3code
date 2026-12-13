@@ -304,8 +304,10 @@ describe("ThreadPullRequestServiceV2 reads", () => {
           const service = yield* ThreadPullRequestService.make;
           yield* service.start();
           yield* Deferred.succeed(activation, undefined);
-          // Startup backfill reads every active thread.
-          expect(yield* Queue.take(reads)).toEqual({ unsettledOnly: false });
+          expect(yield* Queue.take(reads)).toEqual({
+            excludeSubagents: true,
+            unsettledOnly: false,
+          });
           yield* service.drain;
           const event: OrchestrationV2DomainEvent & { readonly type: "thread.metadata-updated" } = {
             type: "thread.metadata-updated",

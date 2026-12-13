@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- A local socket marks child startup and termination.
 import * as NodeNet from "node:net";
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";

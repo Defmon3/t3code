@@ -5,6 +5,7 @@ import {
   type ChildPendingApproval,
 } from "@t3tools/client-runtime/state/hook-approvals";
 import { type ApprovalResponder } from "@t3tools/client-runtime/state/thread-requests";
+import { T } from "gt-react";
 import { useState } from "react";
 import { ShieldIcon } from "lucide-react";
 import { childApprovals } from "../../state/childApprovals";
@@ -45,7 +46,9 @@ export function ComposerChildApproval({
         ) : null}
         {failed.length > 0 ? (
           <ComposerBanner.Row>
-            <ComposerBanner.Content>Could not load subagent approval.</ComposerBanner.Content>
+            <ComposerBanner.Content>
+              <T>Could not load subagent approval.</T>
+            </ComposerBanner.Content>
             <ComposerBanner.Actions>
               <Button
                 size="sm"
@@ -61,7 +64,7 @@ export function ComposerChildApproval({
                     );
                 }}
               >
-                Retry
+                <T>Retry</T>
               </Button>
             </ComposerBanner.Actions>
           </ComposerBanner.Row>
@@ -140,7 +143,9 @@ function ChildApproval({
       {failed ? (
         <ComposerBanner.Row>
           <ComposerBanner.Content>
-            <span role="alert">Approval response failed. Try again.</span>
+            <span role="alert">
+              <T>Approval response failed. Try again.</T>
+            </span>
           </ComposerBanner.Content>
         </ComposerBanner.Row>
       ) : null}

@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   HookApprovalRequestId,
@@ -7,6 +8,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -62,5 +64,5 @@ it.effect("publishes waiting requests, wakes threads, and clears waiting after r
       events.filter((event) => event.type === "node.updated").map((event) => event.payload.status),
       ["waiting", "completed"],
     );
-  }).pipe(Effect.provide(IdAllocator.layer)),
+  }).pipe(Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)))),
 );

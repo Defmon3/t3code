@@ -1,10 +1,9 @@
 import type { GitCommitChangedFile } from "@t3tools/contracts";
 import { FileDiff, Virtualizer } from "@pierre/diffs/react";
 import { FileDiffIcon, RefreshCwIcon } from "lucide-react";
-import { useMemo } from "react";
+import { T, useGT } from "gt-react";
 
 import {
-  getRenderablePatch,
   DIFF_SURFACE_THEME_UNSAFE_CSS,
   resolveDiffThemeName,
   resolveFileDiffPath,
@@ -12,6 +11,7 @@ import {
 import { useTheme } from "../../hooks/useTheme";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { resolveGitHistoryCommitDiff } from "./GitHistoryCommitDiff.logic";
 
 export function CommitDiffView(props: {
   hash: string;
@@ -30,15 +30,9 @@ export function CommitDiffView(props: {
   onLoadMoreFiles: () => void;
   onRetryFiles: () => void;
 }) {
+  const gt = useGT();
   const { resolvedTheme } = useTheme();
-  const renderable = useMemo(
-    () =>
-      getRenderablePatch(
-        props.diff ?? undefined,
-        `git-history:${props.hash}:${props.filePath ?? "all"}`,
-      ),
-    [props.diff, props.filePath, props.hash],
-  );
+  const renderable = resolveGitHistoryCommitDiff(props.hash, props.diff, props.filePath);
   const fileDiffs =
     renderable?.kind === "files"
       ? renderable.files.map((fileDiff) => (
@@ -57,7 +51,7 @@ export function CommitDiffView(props: {
             />
             {fileDiff.hunks.length === 0 ? (
               <div className="border-x border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
-                Binary or metadata-only change; no textual diff is available.
+                <T>Binary or metadata-only change; no textual diff is available.</T>
               </div>
             ) : null}
           </div>
@@ -67,27 +61,29 @@ export function CommitDiffView(props: {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b border-border/60 px-3 py-1">
         <Button size="xs" variant="ghost" onClick={props.onBack}>
-          Back to history
+          <T>Back to history</T>
         </Button>
         <FileDiffIcon className="size-3.5 text-muted-foreground" />
         <span className="truncate text-xs font-medium">
-          {props.filePath ?? `Commit ${props.hash.slice(0, 8)}`}
+          {props.filePath ?? gt`Commit ${{ hash: props.hash.slice(0, 8) }}`}
         </span>
         <label className="ml-auto flex min-w-0 items-center gap-2 text-3xs text-muted-foreground">
           <span className="shrink-0">
             {props.filePath
-              ? `${Math.max(1, props.files.findIndex((file) => file.path === props.filePath) + 1)} of ${props.files.length}`
-              : `${props.files.length} files`}
+              ? gt`${{ index: Math.max(1, props.files.findIndex((file) => file.path === props.filePath) + 1) }} of ${{ count: props.files.length }}`
+              : gt`${{ count: props.files.length }} files`}
           </span>
           <Select
             value={props.filePath ?? ""}
             onValueChange={(value) => props.onSelectFile(value || undefined)}
           >
-            <SelectTrigger size="xs" className="max-w-64" aria-label="Select changed file">
-              <SelectValue>{props.filePath ?? "All changed files"}</SelectValue>
+            <SelectTrigger size="xs" className="max-w-64" aria-label={gt`Select changed file`}>
+              <SelectValue>{props.filePath ?? gt`All changed files`}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
-              <SelectItem value="">All changed files</SelectItem>
+              <SelectItem value="">
+                <T>All changed files</T>
+              </SelectItem>
               {props.files.map((file) => (
                 <SelectItem key={file.path} value={file.path}>
                   {file.path}
@@ -97,7 +93,9 @@ export function CommitDiffView(props: {
           </Select>
         </label>
         {props.truncated ? (
-          <span className="text-3xs text-warning-foreground">truncated</span>
+          <span className="text-3xs text-warning-foreground">
+            <T>truncated</T>
+          </span>
         ) : null}
         {!props.filesError && (props.filesHasMore || props.filesLoading) ? (
           <Button
@@ -106,28 +104,28 @@ export function CommitDiffView(props: {
             onClick={props.onLoadMoreFiles}
             disabled={props.filesLoading}
           >
-            {props.filesLoading ? "Loading files…" : "Load more files"}
+            {props.filesLoading ? gt`Loading files…` : gt`Load more files`}
           </Button>
         ) : null}
         {props.filesError ? (
           <Button size="xs" variant="outline" onClick={props.onRetryFiles}>
-            Retry loading files
+            <T>Retry loading files</T>
           </Button>
         ) : null}
       </div>
       {props.isPending ? (
         <div className="flex h-full min-h-0 flex-1 items-center justify-center text-xs text-muted-foreground">
-          <RefreshCwIcon className="mr-2 size-3.5 animate-spin" /> Loading diff…
+          <RefreshCwIcon className="mr-2 size-3.5 animate-spin" /> <T>Loading diff…</T>
         </div>
       ) : props.error ? (
         <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-2 text-xs text-destructive">
           <span>{props.error}</span>
           <Button size="xs" variant="outline" onClick={props.onRetry}>
-            Retry
+            <T>Retry</T>
           </Button>
         </div>
       ) : renderable?.kind === "files" ? (
-        props.filePath ? (
+        renderable.layout === "single" ? (
           <div className="min-h-0 flex-1 overflow-auto p-2">
             <div className="diff-render-surface space-y-2">{fileDiffs}</div>
           </div>
@@ -146,7 +144,7 @@ export function CommitDiffView(props: {
         </div>
       ) : (
         <div className="flex h-full min-h-0 flex-1 items-center justify-center text-xs text-muted-foreground">
-          This commit has no textual diff.
+          <T>This commit has no textual diff.</T>
         </div>
       )}
     </div>

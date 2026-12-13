@@ -180,6 +180,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.workItemsLink]: "issues",
   [WS_METHODS.workItemsUnlink]: "issues",
   [WS_METHODS.workItemsFindMatches]: "issues",
+  [WS_METHODS.issuesSummaries]: "issues",
   [WS_METHODS.issuesDetail]: "issues",
   [WS_METHODS.issuesComments]: "issues",
   [WS_METHODS.issuesTemplates]: "issues",

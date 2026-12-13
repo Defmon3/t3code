@@ -1,41 +1,28 @@
+import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, HookApprovalRequestId, ThreadId } from "@t3tools/contracts";
 import {
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
-  Link,
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
-import { act, type ReactNode } from "react";
-import { create, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { AtomRegistry } from "effect/reactivity";
+import { getTranslationsSnapshot, GTProvider } from "gt-react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vite-plus/test";
 import type { ScopedHookApprovalRequest } from "@t3tools/client-runtime/state/hook-approvals";
 
-const { approvals } = vi.hoisted(() => ({
-  approvals: [] as Array<ScopedHookApprovalRequest>,
-}));
-
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => approvals }));
-vi.mock("./ui/tooltip", () => ({
-  Tooltip: ({ children }: { children: ReactNode }) => children,
-  TooltipPopup: () => null,
-  TooltipTrigger: ({ render }: { render: ReactNode }) => render,
-}));
-
+import { act } from "../../test/act";
+import { initializeI18n } from "../i18n/initializeI18n";
+import { pendingHookApprovalRequestsAtom } from "../state/hookApprovals";
 import { HookApprovalNotice } from "./HookApprovalNotice";
 
-let renderer: ReactTestRenderer | undefined;
+initializeI18n();
 
-afterEach(async () => {
-  approvals.length = 0;
-  await act(() => renderer?.unmount());
-  renderer = undefined;
-});
-
-function approval(threadId: string) {
+function approval(threadId: string): ScopedHookApprovalRequest {
   return {
     environmentId: EnvironmentId.make("environment-a"),
     threadId: ThreadId.make(threadId),
@@ -47,7 +34,14 @@ function approval(threadId: string) {
   };
 }
 
-async function renderNotice(initialEntry: string) {
+async function renderNotice(approvals: ReadonlyArray<ScopedHookApprovalRequest>) {
+  await using stack = new AsyncDisposableStack();
+  const registry = stack.adopt(
+    AtomRegistry.make({
+      initialValues: [[pendingHookApprovalRequestsAtom, approvals, { skipInitialRun: true }]],
+    }),
+    (value) => value.dispose(),
+  );
   const root = createRootRoute({
     component: () => (
       <>
@@ -59,39 +53,41 @@ async function renderNotice(initialEntry: string) {
   const thread = createRoute({
     getParentRoute: () => root,
     path: "/$environmentId/$threadId",
-    component: () => <div />,
+    component: () => null,
   });
   const router = createRouter({
     routeTree: root.addChildren([thread]),
-    history: createMemoryHistory({ initialEntries: [initialEntry] }),
+    history: createMemoryHistory({ initialEntries: ["/environment-a/thread-b"] }),
+    disableGlobalCatchBoundary: true,
   });
   await router.load();
-  await act(() => {
-    renderer = create(<RouterProvider router={router} />);
-  });
-  return router;
+  const translations = await getTranslationsSnapshot("en");
+  const markup = renderToStaticMarkup(
+    <GTProvider locale="en" translations={translations}>
+      <RegistryContext.Provider value={registry}>
+        <RouterProvider router={router} />
+      </RegistryContext.Provider>
+    </GTProvider>,
+  );
+  const resources = stack.move();
+  return { markup, router, [Symbol.asyncDispose]: () => resources[Symbol.asyncDispose]() };
 }
 
 describe("HookApprovalNotice", () => {
   it("opens the requesting thread from another active thread", async () => {
-    approvals.push(approval("thread-a"));
-    const router = await renderNotice("/environment-a/thread-b");
+    await using notice = await renderNotice([approval("thread-a")]);
 
-    const link = renderer!.root.findAllByType(Link)[0]!;
-    expect(link.props.params).toEqual({ environmentId: "environment-a", threadId: "thread-a" });
-    await act(async () => {
-      await router.navigate({ to: link.props.to, params: link.props.params });
-      renderer!.update(<RouterProvider router={router} />);
-    });
+    const href = /href="([^"]+)"/.exec(notice.markup)?.[1];
+    expect(href).toBe("/environment-a/thread-a");
+    if (href === undefined) throw new Error("Missing approval thread link");
+    await act(() => notice.router.navigate({ to: href }));
 
-    expect(router.state.location.pathname).toBe("/environment-a/thread-a");
+    expect(notice.router.state.location.pathname).toBe("/environment-a/thread-a");
   });
 
   it("hides when no approval remains", async () => {
-    await renderNotice("/environment-a/thread-b");
+    await using notice = await renderNotice([]);
 
-    expect(
-      renderer!.root.findAllByProps({ "aria-label": "Open pending custom hook approval" }),
-    ).toHaveLength(0);
+    expect(notice.markup).not.toContain("<a ");
   });
 });

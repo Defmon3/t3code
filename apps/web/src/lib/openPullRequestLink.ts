@@ -19,7 +19,8 @@ import { useOpenLink } from "../browser/useOpenLink";
 import { useClientSettings } from "../hooks/useSettings";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { m } from "../i18n/messages";
-import { PULL_REQUESTS_PANEL_REF, rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
+import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
+import { pullRequestLinkDestination } from "./openPullRequestLink.logic";
 import {
   selectThreadBranchBaseRef,
   selectThreadDiffPanelSelection,
@@ -33,7 +34,11 @@ import { usePrimaryEnvironmentId } from "../state/environments";
 import { reviewEnvironment } from "../state/review";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 
-export function usePullRequestPreviewTarget(environmentId: EnvironmentId | null, url: string) {
+export function usePullRequestPreviewTarget(
+  environmentId: EnvironmentId | null,
+  url: string,
+  projectId: ProjectId | undefined,
+) {
   const projects = useProjects();
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   return resolvePullRequestPreviewTarget({
@@ -41,6 +46,7 @@ export function usePullRequestPreviewTarget(environmentId: EnvironmentId | null,
     projects,
     pullRequestsEnabled: serverConfig !== null,
     url,
+    projectId,
   });
 }
 
@@ -116,52 +122,25 @@ export function useOpenChangeRequestLink(
         lendHostProject: resolvedPanelRef !== undefined,
       });
       if (target === null) return false;
-      const { project, repository, number, host } = target;
-      const revealUrl = parsePullRequestAnchor(targetUrl) === null ? undefined : targetUrl;
-      const pullRequestsSearch = {
-        repository,
-        number,
-        ...(host === undefined ? {} : { selectedHost: host }),
-        selectedProjectId: project.id,
-        selectedEnvironmentId: project.environmentId,
-      };
-      if (resolvedPanelRef) {
-        useRightPanelStore.getState().openPullRequest(resolvedPanelRef, {
-          // The standalone PR panel has a synthetic ref; each tab keeps its real environment.
-          ...(resolvedPanelRef.environmentId === project.environmentId
-            ? {}
-            : { environmentId: project.environmentId }),
-          projectId: project.id,
-          ...(host === undefined ? {} : { host }),
-          repository,
-          url: targetUrl,
-          ...(revealUrl === undefined ? {} : { revealUrl }),
-          number,
-        });
-        // The pull request list keeps its selection in the URL; the Issues page's panel does not.
-        if (resolvedPanelRef === PULL_REQUESTS_PANEL_REF) {
+      const destination = pullRequestLinkDestination(target, targetUrl, resolvedPanelRef);
+      if (destination.kind === "panel") {
+        useRightPanelStore.getState().openPullRequest(destination.ref, destination.target);
+        if (destination.listSearch !== null) {
+          const selection = destination.listSearch;
           void navigate({
             to: "/pull-requests",
             search: (previous) => ({
               ...previous,
               involvement: previous.involvement ?? "all",
               state: previous.state ?? "all",
-              ...pullRequestsSearch,
+              ...selection,
             }),
             replace: true,
           });
         }
         return true;
       }
-      void navigate({
-        to: "/pull-requests",
-        search: {
-          involvement: "all",
-          state: "all",
-          ...pullRequestsSearch,
-          ...(revealUrl === undefined ? {} : { selectedUrl: revealUrl }),
-        },
-      });
+      void navigate({ to: "/pull-requests", search: destination.search });
       return true;
     };
     const commitThread = resolvedThreadRef ? readThreadShell(resolvedThreadRef) : null;
@@ -205,7 +184,7 @@ export function useOpenChangeRequestLink(
       });
       const baseRef = selectThreadBranchBaseRef(useDiffPanelStore.getState(), resolvedThreadRef);
       const selection = selectThreadDiffPanelSelection(
-        useDiffPanelStore.getState().byThreadKey,
+        useDiffPanelStore.getState(),
         resolvedThreadRef,
       );
       void readDiffPreview({
@@ -224,10 +203,8 @@ export function useOpenChangeRequestLink(
             scopedThreadKey(rightPanelHostRef(clickedThreadRef)) !== hostKey ||
             useRightPanelStore.getState().getUserActionRevision(resolvedThreadRef) !==
               userActionRevision ||
-            selectThreadDiffPanelSelection(
-              useDiffPanelStore.getState().byThreadKey,
-              resolvedThreadRef,
-            ) !== selection
+            selectThreadDiffPanelSelection(useDiffPanelStore.getState(), resolvedThreadRef) !==
+              selection
           )
             return;
           if (

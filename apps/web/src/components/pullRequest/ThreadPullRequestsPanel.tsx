@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import type {
   PullRequestRef,
   EnvironmentId,
@@ -36,6 +37,7 @@ import {
 } from "~/components/chat/composerMentionDrag";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { pullRequestLinkPanelTarget, useOpenPrLink } from "~/lib/openPullRequestLink";
+import { threadIssueUnlinkInput } from "~/lib/linkedThreadIssues";
 import { preloadPullRequestDetailPanel } from "../chat/rightPanelSurfacePreload";
 import { useClientSettings } from "~/hooks/useSettings";
 import { usePrimaryEnvironmentId } from "~/state/environments";
@@ -52,6 +54,7 @@ import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useEnvironmentScope } from "~/state/session";
 import { RelativeTime } from "~/components/RelativeTime";
 import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { Button } from "../ui/button";
@@ -467,6 +470,8 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
     modifiers.shiftKey && !modifiers.metaKey && !modifiers.ctrlKey && !modifiers.altKey;
   const openLinkDialog = () => openLinkPullRequestDialog(threadRef);
   const unlink = useAtomCommand(threadEnvironment.unlinkPullRequest, { reportFailure: true });
+  const unlinkIssue = useAtomCommand(threadEnvironment.unlinkIssue, { reportFailure: true });
+  const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const watch = useAtomCommand(threadEnvironment.watchPullRequest, { reportFailure: true });
   const capabilities = useServerConfigs().get(threadRef.environmentId)?.environment.capabilities;
   const references = new Map(
@@ -600,6 +605,13 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
                     threadRef={threadRef}
                     compact={false}
                     mountScope="linked-items"
+                    onUnlink={
+                      canOperate
+                        ? (link) => {
+                            void unlinkIssue(threadIssueUnlinkInput(threadRef, link));
+                          }
+                        : undefined
+                    }
                   />
                 </section>
                 {linkCount > 0 ? (

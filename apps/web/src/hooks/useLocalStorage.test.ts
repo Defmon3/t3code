@@ -1,57 +1,39 @@
 import * as Schema from "effect/Schema";
+import { createElement } from "react";
+import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-function createStorage(overrides: Partial<Storage> = {}): Storage {
-  const store = new Map<string, string>();
-  return {
-    clear: () => store.clear(),
-    getItem: (key) => store.get(key) ?? null,
-    key: (index) => [...store.keys()][index] ?? null,
-    get length() {
-      return store.size;
-    },
-    removeItem: (key) => {
-      store.delete(key);
-    },
-    setItem: (key, value) => {
-      store.set(key, value);
-    },
-    ...overrides,
-  };
-}
+import { act } from "../../test/act";
+import { useLocalStorage } from "./useLocalStorage";
 
-afterEach(() => {
-  vi.doUnmock("react");
-  vi.resetModules();
+let renderer: ReactTestRenderer | undefined;
+
+afterEach(async () => {
+  await act(() => renderer?.unmount());
   vi.unstubAllGlobals();
 });
 
+function UnresolvedStorage() {
+  const [value, setValue] = useLocalStorage(null, "initial", Schema.String);
+  return createElement("button", { onClick: () => setValue("updated") }, value);
+}
+
 describe("local storage errors", () => {
   it("does not access or subscribe to storage without a resolved key", async () => {
-    const getItem = vi.fn();
-    const setItem = vi.fn();
-    const addEventListener = vi.fn();
     vi.stubGlobal("window", {
-      localStorage: createStorage({ getItem, setItem }),
-      addEventListener,
-    });
-    vi.doMock("react", () => ({
-      useSyncExternalStore: (
-        subscribe: (listener: () => void) => () => void,
-        snapshot: () => unknown,
-      ) => {
-        subscribe(() => undefined);
-        return snapshot();
+      get localStorage() {
+        throw new Error("An unresolved key must not access storage");
       },
-    }));
-    const { useLocalStorage } = await import("./useLocalStorage");
-
-    const [value, setValue] = useLocalStorage(null, "initial", Schema.String);
-    setValue("updated");
-
-    expect(value).toBe("initial");
-    expect(getItem).not.toHaveBeenCalled();
-    expect(setItem).not.toHaveBeenCalled();
-    expect(addEventListener).not.toHaveBeenCalled();
+      addEventListener() {
+        throw new Error("An unresolved key must not subscribe to storage");
+      },
+    });
+    await act(() => {
+      renderer = create(createElement(UnresolvedStorage));
+    });
+    const button = renderer!.root.findByType("button");
+    expect(button.children).toEqual(["initial"]);
+    await act(() => button.props.onClick());
+    expect(button.children).toEqual(["initial"]);
   });
 });

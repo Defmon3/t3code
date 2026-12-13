@@ -86,6 +86,9 @@ const NIGHTLY_MIGRATION_REBASE: ReadonlyArray<readonly [number, number, string]>
   [131, 136, "WorkflowRunResultPreviews"],
   [132, 137, "DropCommandReceiptSequenceIndex"],
   [133, 138, "StripStoredToolOutputImageBytes"],
+  [134, 139, "RefreshLinkLabelSearchText"],
+  [135, 140, "ScheduledTaskGateScript"],
+  [136, 141, "DropUnusedNodeAndTurnItemIndexes"],
 ];
 
 const CUSTOM_MIGRATIONS = [

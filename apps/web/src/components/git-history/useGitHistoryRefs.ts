@@ -6,28 +6,20 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { buildGitRefTree, filterGitRefTree } from "../../lib/gitRefTree";
 import { useDebouncedValue, usePaginatedHistoryRefs } from "../../state/queries";
 import type { GitHistoryRevisionState } from "./GitHistoryPanelState";
+import {
+  favoriteGitHistoryRefs,
+  gitHistoryFavoriteStorageKey,
+  resolveGitHistoryRevision,
+  scopedGitHistoryRevision,
+  shouldLoadGitHistoryRefs,
+  toggleGitHistoryFavorite,
+} from "./gitHistoryRefs.logic";
 
 const EMPTY_FAVORITE_BRANCHES: ReadonlyArray<string> = [];
 const FavoriteBranchesSchema = Schema.Array(Schema.String);
 const REF_FILTER_DEBOUNCE_MS = 175;
 
 export type GitHistoryRevision = GitHistoryRevisionState;
-
-export function gitHistoryFavoriteStorageKey(
-  environmentId: EnvironmentId,
-  repositoryKey: string,
-): string {
-  return `t3code:git-history-favorites:v1:${environmentId}:${repositoryKey}`;
-}
-
-export function toggleGitHistoryFavorite(
-  favorites: ReadonlyArray<string>,
-  branch: string,
-): ReadonlyArray<string> {
-  return favorites.includes(branch)
-    ? favorites.filter((value) => value !== branch)
-    : [...favorites, branch];
-}
 
 function useGitHistoryFavorites(
   environmentId: EnvironmentId,
@@ -43,12 +35,7 @@ function useGitHistoryFavorites(
     FavoriteBranchesSchema,
   );
   const favoriteBranchSet = new Set(persistedFavoriteBranches);
-  const favoriteRefs = localRefs.filter(
-    (ref) =>
-      favoriteBranchSet.has(ref.name) &&
-      (normalizedRefFilter.length === 0 ||
-        ref.name.toLocaleLowerCase().includes(normalizedRefFilter)),
-  );
+  const favoriteRefs = favoriteGitHistoryRefs(localRefs, favoriteBranchSet, normalizedRefFilter);
   return { favoriteBranchSet, favoriteRefs, setFavoriteBranches };
 }
 
@@ -62,14 +49,18 @@ function useGitHistoryRefCatalog(
 ) {
   const trimmedRefFilter = refFilter.trim();
   const deferredRefFilter = useDebouncedValue(trimmedRefFilter, REF_FILTER_DEBOUNCE_MS);
-  const shouldLoadRemote =
-    deferredRefFilter.length > 0 ||
-    expandedRefKeys.has("section:remote") ||
-    selectedRevisionValue?.revision.startsWith("refs/remotes/") === true;
-  const shouldLoadTags =
-    deferredRefFilter.length > 0 ||
-    expandedRefKeys.has("section:tags") ||
-    selectedRevisionValue?.revision.startsWith("refs/tags/") === true;
+  const shouldLoadRemote = shouldLoadGitHistoryRefs(
+    "remote",
+    deferredRefFilter,
+    expandedRefKeys,
+    selectedRevisionValue,
+  );
+  const shouldLoadTags = shouldLoadGitHistoryRefs(
+    "tags",
+    deferredRefFilter,
+    expandedRefKeys,
+    selectedRevisionValue,
+  );
   const refs = usePaginatedHistoryRefs(
     { environmentId, cwd, query: deferredRefFilter },
     { limit: 200, namespace: "local", revision },
@@ -129,12 +120,7 @@ export function useGitHistoryRefs(
     scopeKey,
     selectedRevision: state?.selectedRevision,
   }));
-  const selectedRevisionValue =
-    state !== undefined
-      ? state.selectedRevision
-      : selectedRevisionState.scopeKey === scopeKey
-        ? selectedRevisionState.selectedRevision
-        : undefined;
+  const selectedRevisionValue = scopedGitHistoryRevision(scopeKey, selectedRevisionState, state);
   if (selectedRevisionState.scopeKey !== scopeKey) {
     setSelectedRevision({ scopeKey, selectedRevision: state?.selectedRevision });
   }
@@ -186,38 +172,15 @@ export function useGitHistoryRefs(
       : lastResolvedCurrentRef.scopeKey === scopeKey
         ? lastResolvedCurrentRef.value
         : undefined;
-  const defaultSelectedRevision = (() => {
-    if (currentRef === undefined) return refs.error === null ? undefined : null;
-    if (currentRef === null) return null;
-    return { label: currentRef.name, revision: `refs/heads/${currentRef.name}` };
-  })();
-  const resolveSelectedRefRemoval = () => {
-    if (selectedRevisionValue === undefined || selectedRevisionValue === null) return false;
-    if (deferredRefFilter.length > 0) return false;
-    const selectedRef = selectedRevisionValue.revision;
-    if (selectedRef.startsWith("refs/heads/")) {
-      return (
-        refs.data?.isComplete === true &&
-        refs.data.nextCursor === null &&
-        !localRefs.some((ref) => selectedRef === `refs/heads/${ref.name}`)
-      );
-    }
-    if (selectedRef.startsWith("refs/remotes/")) {
-      return (
-        remote.data?.isComplete === true &&
-        remote.data.nextCursor === null &&
-        !remoteRefs.some((ref) => selectedRef === `refs/remotes/${ref.name}`)
-      );
-    }
-    if (selectedRef.startsWith("refs/tags/")) {
-      return (
-        tags.data?.isComplete === true &&
-        tags.data.nextCursor === null &&
-        !tagRefs.some((ref) => selectedRef === `refs/tags/${ref.name}`)
-      );
-    }
-    return false;
-  };
+  const { selectedRefWasRemoved, selectedRevision } = resolveGitHistoryRevision({
+    selectedRevision: selectedRevisionValue,
+    currentRef,
+    localRefError: refs.error,
+    filter: deferredRefFilter,
+    local: refs,
+    remote,
+    tags,
+  });
   const toggleRefKey = (key: string) => {
     setExpandedRefKeys((current) => {
       const next = new Set(current);
@@ -239,19 +202,15 @@ export function useGitHistoryRefs(
     const toggle = (current: ReadonlyArray<string>) => toggleGitHistoryFavorite(current, branch);
     setFavoriteBranches(toggle);
   };
+  const removedRevision = selectedRefWasRemoved ? selectedRevisionValue?.revision : undefined;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears a deleted ref from the owning panel external state store
   useEffect(() => {
-    if (resolveSelectedRefRemoval()) state?.onSelectedRevisionChange(undefined);
-  }, [resolveSelectedRefRemoval, state]);
-  const selectedRefWasRemoved = resolveSelectedRefRemoval();
+    if (removedRevision !== undefined) state?.onSelectedRevisionChange(undefined);
+  }, [removedRevision, state]);
   if (state === undefined && selectedRefWasRemoved) {
     setSelectedRevision({ scopeKey, selectedRevision: undefined });
   }
-  const selectedRevision =
-    selectedRevisionValue === undefined || selectedRefWasRemoved
-      ? defaultSelectedRevision
-      : selectedRevisionValue;
   const initialLocalRefError =
     currentRef === undefined && selectedRevisionValue === undefined ? refs.error : null;
   const refNamespaces = [

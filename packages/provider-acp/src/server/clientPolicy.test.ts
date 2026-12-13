@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- builds platform-native absolute paths for the policy cases
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -16,14 +16,14 @@ import {
 } from "./clientPolicy.ts";
 
 function permissionRequest(
-  kind: NonNullable<EffectAcpSchema.RequestPermissionRequest["toolCall"]["kind"]>,
+  kind: EffectAcpSchema.RequestPermissionRequest["toolCall"]["kind"],
   locations?: ReadonlyArray<EffectAcpSchema.ToolCallLocation>,
 ): EffectAcpSchema.RequestPermissionRequest {
   return {
     options: [],
     sessionId: "permission-session",
     toolCall: {
-      kind,
+      ...(kind === undefined ? {} : { kind }),
       ...(locations === undefined ? {} : { locations }),
       toolCallId: "permission-tool-call",
     },
@@ -116,6 +116,41 @@ describe("acpPermissionDisposition", () => {
       assert.equal(acpPermissionDisposition(autoAcceptEdits, permissionRequest(kind)), "ask");
     }
     assert.equal(acpPermissionDisposition(autoAcceptEdits, permissionRequest("read")), "allow");
+    for (const kind of [undefined, "edit", "read"] as const) {
+      const commandSubjectRequest: EffectAcpSchema.RequestPermissionRequest = {
+        ...permissionRequest(kind, [{ path: "src/a.ts" }]),
+        subject: { type: "command", command: "rm -rf /tmp/probe", cwd },
+      };
+      assert.equal(acpPermissionDisposition(autoAcceptEdits, commandSubjectRequest), "ask");
+      assert.equal(
+        acpPermissionDisposition({ runtimeMode: "approval-required", cwd }, commandSubjectRequest),
+        "ask",
+      );
+      assert.equal(
+        acpPermissionDisposition(
+          {
+            runtimeMode: "full-access",
+            cwd,
+            approvalPolicy: "never",
+            sandboxPolicy: { type: "workspaceWrite", writableRoots: [], networkAccess: false },
+          },
+          commandSubjectRequest,
+        ),
+        "deny",
+      );
+      assert.equal(
+        acpPermissionDisposition(
+          {
+            runtimeMode: "full-access",
+            cwd,
+            approvalPolicy: "never",
+            sandboxPolicy: { type: "readOnly" },
+          },
+          commandSubjectRequest,
+        ),
+        "deny",
+      );
+    }
     assert.equal(
       acpPermissionDisposition(
         { ...autoAcceptEdits, approvalPolicy: "on-request" },
@@ -135,42 +170,51 @@ describe("acpPermissionDisposition", () => {
     }
   });
 
-  it("asks about a file change whose path may mean another file to the agent", () => {
-    const autoAcceptEdits: AcpRuntimePolicy = { runtimeMode: "auto-accept-edits", cwd };
-    const edit = (path: unknown) =>
-      acpPermissionDisposition(
-        autoAcceptEdits,
-        permissionRequest("edit", [{ path }] as ReadonlyArray<EffectAcpSchema.ToolCallLocation>),
-      );
-    assert.equal(edit("src/a.ts"), "allow");
-    assert.equal(edit("./src/../src/a.ts"), "allow");
-    for (const path of [
-      "",
-      " ",
-      "\n",
-      7,
-      null,
-      undefined,
-      ["src/a.ts"],
-      "~",
-      "~/notes.txt",
-      "~other/notes.txt",
-      `file://${cwd}/src/a.ts`,
-      "file:src/a.ts",
-      "vscode-remote://host/src/a.ts",
-      "src/a.ts\0",
-      `${cwd}/src/a.ts\0.png`,
-      "src/../../up.ts",
-      `${cwd}/../up.ts`,
-    ]) {
-      assert.equal(edit(path), "ask", JSON.stringify(path));
-    }
-    if (NodePath.sep === "/") {
-      for (const path of ["C:\\work\\a.ts", "C:a.ts", "\\\\host\\share\\a.ts", "src\\..\\a.ts"]) {
-        assert.equal(edit(path), "ask", path);
+  it.effect("asks about a file change whose path may mean another file to the agent", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-acp-permission-workspace-",
+      });
+      yield* fileSystem.makeDirectory(path.join(cwd, "src"));
+      const autoAcceptEdits: AcpRuntimePolicy = { runtimeMode: "auto-accept-edits", cwd };
+      const edit = (path: unknown) =>
+        acpPermissionDisposition(
+          autoAcceptEdits,
+          permissionRequest("edit", [{ path }] as ReadonlyArray<EffectAcpSchema.ToolCallLocation>),
+        );
+      assert.equal(edit("src/a.ts"), "allow");
+      assert.equal(edit("./src/../src/a.ts"), "allow");
+      for (const path of [
+        "",
+        " ",
+        "\n",
+        7,
+        null,
+        undefined,
+        ["src/a.ts"],
+        "~",
+        "~/notes.txt",
+        "~other/notes.txt",
+        `file://${cwd}/src/a.ts`,
+        "file:src/a.ts",
+        "vscode-remote://host/src/a.ts",
+        "src/a.ts\0",
+        `${cwd}/src/a.ts\0.png`,
+        "missing/../src/a.ts",
+        "src/../../up.ts",
+        `${cwd}/../up.ts`,
+      ]) {
+        assert.equal(edit(path), "ask", JSON.stringify(path));
       }
-    }
-  });
+      if (NodePath.sep === "/") {
+        for (const path of ["C:\\work\\a.ts", "C:a.ts", "\\\\host\\share\\a.ts", "src\\..\\a.ts"]) {
+          assert.equal(edit(path), "ask", path);
+        }
+      }
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it("reads a request's diffs and raw input as well as its locations", () => {
     const autoAcceptEdits: AcpRuntimePolicy = { runtimeMode: "auto-accept-edits", cwd };
@@ -327,6 +371,14 @@ describe("acpPermissionDisposition", () => {
         ),
         "allow",
         "non-existent descendants of a real in-root ancestor remain writable",
+      );
+      assert.equal(
+        acpPermissionDisposition(
+          realPolicy,
+          permissionRequest("edit", [{ path: "src/../new-file.ts" }]),
+        ),
+        "allow",
+        "parent segments after an in-root directory remain writable",
       );
     }).pipe(Effect.provide(NodeServices.layer)),
   );

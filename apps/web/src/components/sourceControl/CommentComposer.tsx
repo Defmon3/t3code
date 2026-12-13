@@ -1,6 +1,7 @@
 import type { AtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { CircleCheckIcon, MessageSquareIcon, RotateCcwIcon, SendIcon, XIcon } from "lucide-react";
+import { useGT } from "gt-react";
 import { useRef, useState } from "react";
 
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -9,6 +10,7 @@ import { Button } from "../ui/button";
 import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
+import { prepareCommentSubmission, submitComposerComment } from "./CommentComposer.logic";
 
 type CommentPayload = {
   readonly environmentId: EnvironmentId;
@@ -46,46 +48,40 @@ export function CommentComposer({
   ) => Promise<{ readonly commentPosted: boolean }>;
   onCommented: () => void;
 }) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState<"comment" | "close" | "reopen" | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const postComment = useAtomCommand(command, { reportFailure: false });
   const submit = async (action: "comment" | "close" | "reopen") => {
-    const trimmed = body.trim();
-    if (trimmed.length === 0 || submitting !== null || actionPending) return;
+    const trimmed = prepareCommentSubmission(body, submitting !== null || actionPending);
+    if (trimmed === null) return;
     setSubmitting(action);
-    if (action !== "comment") {
-      if (!onCommentAction) {
-        setSubmitting(null);
-        return;
-      }
-      const result = await onCommentAction(trimmed, action);
-      if (result.commentPosted) {
-        setBody("");
-        setOpen(false);
-      }
-      setSubmitting(null);
-      return;
-    }
-    const result = await postComment({
-      environmentId,
-      input: {
-        projectId: detail.projectId,
-        repository: detail.repository,
-        number: detail.number,
-        body: trimmed,
-      },
+    const result = await submitComposerComment({
+      body: trimmed,
+      action,
+      onCommentAction,
+      postComment: (comment) =>
+        postComment({
+          environmentId,
+          input: {
+            projectId: detail.projectId,
+            repository: detail.repository,
+            number: detail.number,
+            body: comment,
+          },
+        }),
     });
-    if (result._tag === "Failure") {
-      setSubmitting(null);
-      toastManager.add({ type: "error", title: "Could not post the comment" });
+    setSubmitting(null);
+    if (result === "failed") {
+      toastManager.add({ type: "error", title: gt`Could not post the comment` });
       return;
     }
+    if (result === "retained") return;
     setBody("");
-    setSubmitting(null);
     setOpen(false);
-    onCommented();
+    if (action === "comment") onCommented();
   };
 
   return (
@@ -106,7 +102,7 @@ export function CommentComposer({
           <PopoverTitle>{label}</PopoverTitle>
           <PopoverClose
             render={<Button size="icon-xs" variant="ghost" />}
-            aria-label="Close composer"
+            aria-label={gt`Close composer`}
           >
             <XIcon className="size-3.5" />
           </PopoverClose>
@@ -119,7 +115,7 @@ export function CommentComposer({
             disabled={submitting !== null || actionPending}
             value={body}
             rows={3}
-            placeholder="Leave a comment"
+            placeholder={gt`Leave a comment`}
             aria-label={label}
             onChange={(event) => setBody(event.target.value)}
             onKeyDown={(event) => {
@@ -151,11 +147,11 @@ export function CommentComposer({
                 )}
                 {submitting === followUpAction
                   ? followUpAction === "close"
-                    ? "Closing..."
-                    : "Reopening..."
+                    ? gt`Closing...`
+                    : gt`Reopening...`
                   : followUpAction === "close"
-                    ? "Close with comment"
-                    : "Reopen with comment"}
+                    ? gt`Close with comment`
+                    : gt`Reopen with comment`}
               </Button>
             )}
             <Button
@@ -165,7 +161,7 @@ export function CommentComposer({
               onClick={() => void submit("comment")}
             >
               <SendIcon className="size-3.5" />
-              {submitting === "comment" ? "Posting..." : "Comment"}
+              {submitting === "comment" ? gt`Posting...` : gt`Comment`}
             </Button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
+// oxlint-disable effecttsgo/node-builtin-import -- Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
 
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
@@ -1608,6 +1608,29 @@ const stageClerkPasskeyNativeBinaries = Effect.fn("stageClerkPasskeyNativeBinari
         }),
     });
     yield* fs.copyFile(sourcePath, path.join(packageDir, artifact.binaryFileName));
+  }
+});
+
+// ONNX ships every native binding in one package. Smart unpack would put foreign ELF files
+// next to the Linux app, and signing would pick up other architectures on macOS and Windows.
+export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
+  stageDir: string,
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bin = path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6");
+  const { os, cpu } = createStageWorkspaceConfig({ platform, arch }).supportedArchitectures;
+  for (const system of yield* fs.readDirectory(bin)) {
+    const dir = path.join(bin, system);
+    if (!os.includes(system)) {
+      yield* fs.remove(dir, { recursive: true });
+      continue;
+    }
+    for (const machine of yield* fs.readDirectory(dir)) {
+      if (!cpu.includes(machine)) yield* fs.remove(path.join(dir, machine), { recursive: true });
+    }
   }
 });
 
@@ -3268,6 +3291,7 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
     { label: "vp install --prod (server sidecar)", verbose: input.verbose },
   );
 
+  yield* pruneOnnxBindings(serverStageDir, "win", input.arch);
   yield* Effect.log("[desktop-artifact] Packing server.asar...");
   yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
   yield* packWindowsServerAsar({
@@ -3321,6 +3345,25 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
   return count;
 });
 
+class PreparedServerCacheValidationError extends Schema.TaggedError<PreparedServerCacheValidationError>()(
+  "PreparedServerCacheValidationError",
+  {
+    reason: Schema.Literals([
+      "not-directory",
+      "not-file",
+      "duplicate-entry",
+      "invalid-module",
+      "manifest-mismatch",
+    ]),
+    path: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return `Prepared server cache validation failed (${this.reason}): ${this.path}`;
+  }
+}
+
 const decodePreparedServerCache = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({
@@ -3345,12 +3388,18 @@ const countPreparedServerCacheFiles = Effect.fn("desktopArtifact.countPreparedSe
     const directory = path.join(resourcesDir, "server-compile-cache");
     if (!(yield* fs.exists(directory))) return 0;
     if ((yield* fs.lstat(directory)).type !== "Directory") {
-      return yield* Effect.fail(new Error("Prepared server cache is not a directory"));
+      return yield* new PreparedServerCacheValidationError({
+        reason: "not-directory",
+        path: directory,
+      });
     }
     const files = yield* fs.readDirectory(directory);
     for (const file of files) {
       if ((yield* fs.lstat(path.join(directory, file))).type !== "File") {
-        return yield* Effect.fail(new Error(`Not a prepared cache file: ${file}`));
+        return yield* new PreparedServerCacheValidationError({
+          reason: "not-file",
+          path: path.join(directory, file),
+        });
       }
     }
     const manifest = yield* fs
@@ -3360,20 +3409,31 @@ const countPreparedServerCacheFiles = Effect.fn("desktopArtifact.countPreparedSe
     const declaredModules = new Set<string>();
     for (const entry of manifest.entries) {
       if (declaredFiles.has(entry.file) || declaredModules.has(entry.module)) {
-        return yield* Effect.fail(new Error(`Duplicate prepared cache entry: ${entry.module}`));
+        return yield* new PreparedServerCacheValidationError({
+          reason: "duplicate-entry",
+          path: entry.module,
+        });
       }
       yield* Effect.try({
         try: () => {
           const record = statFile(asarPath, path.join(...entry.module.split("/").slice(1)), false);
           if (!("size" in record)) throw new Error(`Not a server ASAR file: ${entry.module}`);
         },
-        catch: (cause) => cause,
+        catch: (cause) =>
+          new PreparedServerCacheValidationError({
+            reason: "invalid-module",
+            path: entry.module,
+            cause,
+          }),
       });
       declaredFiles.add(entry.file);
       declaredModules.add(entry.module);
     }
     if (files.length !== declaredFiles.size || files.some((file) => !declaredFiles.has(file))) {
-      return yield* Effect.fail(new Error("Prepared server cache files do not match the manifest"));
+      return yield* new PreparedServerCacheValidationError({
+        reason: "manifest-mismatch",
+        path: directory,
+      });
     }
     return files.length;
   },
@@ -4276,6 +4336,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   );
   yield* stageClerkPasskeyNativeBinaries(stageAppDir, options.platform, options.arch);
   yield* stageKeyringNativeBinaries(stageAppDir, options.platform, options.arch);
+  if (options.platform !== "win")
+    yield* pruneOnnxBindings(stageAppDir, options.platform, options.arch);
 
   if (options.platform === "win" && windowsServerAsarPath) {
     yield* stageWindowsServerSidecar({

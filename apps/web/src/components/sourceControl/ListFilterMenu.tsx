@@ -1,13 +1,4 @@
-/**
- * The control strip over a list of issues or of pull requests: the search, and the one menu every
- * filter lives behind. Both surfaces narrow by the same things — a state, an involvement, a host, a
- * project — and each keeps its own vocabulary for what those values are, so what is written here is
- * the chrome around the choice and never the choice itself.
- *
- * Named `ListFilterMenu` rather than a bar: there are no pills to overflow and nothing to clear all
- * of. Two controls wide is the whole design, and the trigger's dot is what says the list is
- * narrowed.
- */
+import { T } from "gt-react";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FolderGit2Icon, LayersIcon, ListFilterIcon, SearchIcon } from "lucide-react";
 import type { ElementType, ReactNode } from "react";
@@ -86,7 +77,9 @@ export function ListFilterMenu({
     <Menu>
       <MenuTrigger render={<Button size="default" variant="outline" aria-label={label} />}>
         <ListFilterIcon className="size-4" />
-        <span>Filters</span>
+        <span>
+          <T>Filters</T>
+        </span>
         {filterCount > 0 ? (
           <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
             {filterCount}
@@ -182,11 +175,15 @@ export function ListProjectFilterGroup({
         if (nextProjectId !== projectId) onProject(nextProjectId);
       }}
     >
-      <MenuGroupLabel>Project</MenuGroupLabel>
+      <MenuGroupLabel>
+        <T>Project</T>
+      </MenuGroupLabel>
       <MenuRadioItem value={ALL_PROJECTS_VALUE}>
         <span className="flex min-w-0 items-center gap-2">
           <LayersIcon aria-hidden className="size-3.5" />
-          <span className="flex-1">All projects</span>
+          <span className="flex-1">
+            <T>All projects</T>
+          </span>
           <MenuRadioItemIndicator />
         </span>
       </MenuRadioItem>
@@ -217,7 +214,11 @@ export function ListProjectFilterGroup({
                 )}
                 <span className="min-w-0 flex-1 truncate">{project.title}</span>
                 <MenuRadioItemIndicator />
-                {reason === undefined ? null : <span className="shrink-0">· Unavailable</span>}
+                {reason === undefined ? null : (
+                  <span className="shrink-0">
+                    <T>· Unavailable</T>
+                  </span>
+                )}
               </span>
             </MenuRadioItem>
           );

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Exercises the same byte-for-byte restoration and archive files as the release runner.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercises the same byte-for-byte restoration and archive files as the release runner.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

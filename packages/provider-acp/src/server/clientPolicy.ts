@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- the path policy is synchronous: lstatSync and realpathSync.native resolve symlinks before containment
 import type { RuntimeMode } from "@t3tools/contracts";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeFS from "node:fs";
@@ -38,15 +38,29 @@ function acpPathIsWithinRoot(path: string, root: string): boolean {
   );
 }
 
-// Canonicalize existing ancestors for symlink-aware checks of new paths; fail closed on errors.
 function acpCanonicalPathForContainment(path: string): string | undefined {
-  // realpath must resolve symlinks before ..; lexical normalization can hide traversal.
-  let candidate = path;
-  const missingSuffix: Array<string> = [];
-
-  while (true) {
+  const root = NodePath.parse(path).root;
+  if (root === "") return undefined;
+  const segments = path.slice(root.length).split(NodePath.sep === "\\" ? /[\\/]+/ : /\/+/);
+  let candidate: string;
+  try {
+    candidate = NodeFS.realpathSync.native(root);
+  } catch {
+    return undefined;
+  }
+  let missing = false;
+  for (const segment of segments) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (missing) return undefined;
+      candidate = NodePath.dirname(candidate);
+      continue;
+    }
+    candidate = NodePath.join(candidate, segment);
+    if (missing) continue;
     try {
-      return NodePath.resolve(NodeFS.realpathSync.native(candidate), ...missingSuffix);
+      candidate = NodeFS.realpathSync.native(candidate);
+      continue;
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException | undefined)?.code !== "ENOENT") {
         return undefined;
@@ -62,11 +76,9 @@ function acpCanonicalPathForContainment(path: string): string | undefined {
       }
     }
 
-    const parent = NodePath.dirname(candidate);
-    if (parent === candidate) return undefined;
-    missingSuffix.unshift(NodePath.basename(candidate));
-    candidate = parent;
+    missing = true;
   }
+  return candidate;
 }
 
 /**
@@ -311,7 +323,7 @@ export function acpPermissionDisposition(
   request: EffectAcpSchema.RequestPermissionRequest,
 ): AcpPermissionDisposition {
   return acpOperationDisposition(runtimePolicy, {
-    kind: request.toolCall.kind,
+    kind: request.subject?.type === "command" ? "execute" : request.toolCall.kind,
     changedPaths: acpChangedPathsOfToolCall(request.toolCall),
   });
 }

@@ -1,11 +1,8 @@
 import {
   WorkItemMatchError,
-  normalizeWorkItemLinkKey,
   type IssueDetail,
   type IssueError,
-  type IssueListEntry,
   type PullRequestDetail,
-  type PullRequestListEntry,
   type WorkItemMatchInput,
   type WorkItemMatchResult,
   type WorkItemTaskSourceRef,
@@ -21,47 +18,12 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as WorkItemLinks from "./WorkItemLinks.ts";
-
-const issueItem = (entry: IssueListEntry) => ({
-  source: {
-    kind: "issue",
-    reference: {
-      projectId: entry.projectId,
-      tracker: entry.tracker,
-      host: entry.host,
-      scope: entry.scope,
-      key: entry.key,
-    },
-  } satisfies WorkItemTaskSourceRef,
-  provider: entry.tracker,
-  repository: entry.scope,
-  displayKey: entry.displayKey,
-  title: entry.title,
-  url: entry.url,
-});
-
-const pullRequestItem = (entry: PullRequestListEntry | PullRequestDetail) => ({
-  source: {
-    kind: "pull-request",
-    reference: {
-      projectId: entry.projectId,
-      host: new URL(entry.url).host,
-      repository: entry.repository,
-      number: entry.number,
-    },
-  } satisfies WorkItemTaskSourceRef,
-  provider: entry.provider,
-  repository: entry.repository,
-  displayKey: `#${entry.number}`,
-  title: entry.title,
-  url: entry.url,
-});
-
-const words = (text: string) =>
-  new Set(text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}-]{2,}/gu) ?? []);
-
-const normalizeUrl = (provider: string, url: string) =>
-  normalizeWorkItemLinkKey({ provider, url }).url;
+import {
+  issueItem,
+  pullRequestItem,
+  selectWorkItemCandidates,
+  resolveWorkItemMatches,
+} from "./workItemMatching.ts";
 
 export class WorkItemMatches extends Context.Service<
   WorkItemMatches,
@@ -141,36 +103,20 @@ const make = Effect.gen(function* () {
       )(listed.errors);
     }
 
-    const seen = new Set([normalizeUrl(item.provider, item.url)]);
+    const excluded: Array<{ readonly provider: string; readonly url: string }> = [];
     if (relationship === "related") {
       const saved = yield* links
         .list({ source: item })
         .pipe(Effect.mapError(failure("list-candidates", "Could not read saved work item links.")));
       for (const link of saved.links) {
         const linked = candidateKind === "issue" ? link.issue : link.pullRequest;
-        seen.add(normalizeUrl(linked.provider, linked.url));
+        excluded.push(linked);
       }
       const reported =
         "tracker" in detail ? detail.linkedPullRequests : (detail.linkedIssues ?? []);
-      for (const linked of reported) seen.add(normalizeUrl(item.provider, linked.url));
+      for (const linked of reported) excluded.push({ provider: item.provider, url: linked.url });
     }
-    const sourceWords = words(`${item.title} ${detail.body}`);
-    const candidates = listed.entries
-      .slice(0, 50)
-      .flatMap((candidate) => {
-        const url = normalizeUrl(candidate.provider, candidate.url);
-        if (seen.has(url)) return [];
-        seen.add(url);
-        return [
-          {
-            candidate,
-            score: [...words(candidate.title)].filter((word) => sourceWords.has(word)).length,
-          },
-        ];
-      })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 12)
-      .map(({ candidate }) => candidate);
+    const candidates = selectWorkItemCandidates(item, detail.body, listed.entries, excluded);
     if (candidates.length === 0) return { matches: [] };
 
     const candidateDetails = yield* Effect.forEach(
@@ -204,19 +150,7 @@ const make = Effect.gen(function* () {
       ),
       Effect.mapError(failure("generate", "Could not generate work item matches.")),
     );
-    const returned = new Set<number>();
-    return {
-      matches: generated.matches
-        .flatMap(({ candidate, confidence, reason }) => {
-          const match = candidates[candidate - 1];
-          const explanation = reason.trim().slice(0, 300);
-          if (match === undefined || returned.has(candidate) || explanation === "") return [];
-          returned.add(candidate);
-          const { source, provider, displayKey, title, url } = match;
-          return [{ source, provider, displayKey, title, url, confidence, reason: explanation }];
-        })
-        .slice(0, 5),
-    };
+    return resolveWorkItemMatches(candidates, generated);
   });
 
   return WorkItemMatches.of({ find });

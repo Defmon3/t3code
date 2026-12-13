@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { migratePersistedRightPanelState } from "./rightPanelStore";
 
-const validSelection = { projectId: "project-a", repository: "org/repo", number: 42 };
+const validSelection = { projectId: "project-a", tracker: "github", scope: "org/repo", key: "42" };
 
 describe("Repository selection migration", () => {
   it("preserves maximization and terminal groups while migrating repository tabs", () => {
@@ -68,7 +68,7 @@ describe("Repository selection migration", () => {
   });
 
   it("prefers a valid legacy selection when both selections are valid", () => {
-    const legacySelection = { ...validSelection, number: 43 };
+    const legacySelection = { ...validSelection, key: "43" };
     const state = migratePersistedRightPanelState({
       byThreadKey: {
         "env:thread": {

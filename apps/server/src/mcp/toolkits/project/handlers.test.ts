@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a directory junction needs no privilege on Windows.
+// oxlint-disable effecttsgo/node-builtin-import -- a directory junction needs no privilege on Windows.
 import * as NodeFSP from "node:fs/promises";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { expect, it } from "@effect/vitest";
@@ -43,7 +43,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as ProjectHandlers from "./handlers.ts";
 import { ProjectToolkit } from "./tools.ts";
 
-const clientLaunchHarness = (input: {
+const clientLaunchHarness = Effect.fn("test.clientLaunchHarness")(function* (input: {
   readonly runtimeModeCeiling: RuntimeMode;
   readonly linked?: boolean;
   readonly defaultRuntimeMode?: RuntimeMode;
@@ -54,6 +54,7 @@ const clientLaunchHarness = (input: {
   /** Where Settings saves a project's model; the legacy project field stays null. */
   readonly overrideModel?: ModelSelection;
   readonly overrideScripts?: readonly ProjectScript[];
+  readonly defaultAutoPull?: boolean;
   readonly launched: Array<ThreadLaunch.ThreadLaunchInput>;
   readonly workspaceRoot?: string;
   readonly checkWorktreeBase?: ThreadLaunch.ThreadLaunchService["Service"]["checkWorktreeBase"];
@@ -62,7 +63,7 @@ const clientLaunchHarness = (input: {
   readonly refusedByCeiling?: true;
   /** A thread making the call, instead of a client. */
   readonly callerThread?: OrchestrationV2ThreadShell;
-}) => {
+}) {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
     instanceId: ProviderInstanceId.make("claudeAgent"),
@@ -79,6 +80,7 @@ const clientLaunchHarness = (input: {
     }),
     ServerSettings.layerTest({
       fallbackModelSelection: input.fallbackModel ?? null,
+      ...(input.defaultAutoPull === undefined ? {} : { defaultAutoPull: input.defaultAutoPull }),
       ...(input.defaultRuntimeMode === undefined
         ? {}
         : { defaultRuntimeMode: input.defaultRuntimeMode }),
@@ -208,8 +210,14 @@ const clientLaunchHarness = (input: {
     ),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
-  return { projectId, modelSelection, projectDefaults, dependencies: layerDependencies };
-};
+  const context = yield* Layer.build(layerDependencies);
+  return {
+    projectId,
+    modelSelection,
+    projectDefaults,
+    dependencies: Layer.succeedContext(context),
+  };
+});
 
 it.effect(
   "a client launches with the project's default model and mode, capped at its ceiling",
@@ -232,7 +240,7 @@ it.effect(
       ) {
         const { targeted, overrideModel, hostedAppUrl, refusedByCeiling, ...input } = params;
         const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-        const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+        const { projectId, modelSelection, dependencies } = yield* clientLaunchHarness({
           runtimeModeCeiling,
           defaultRuntimeMode,
           launched,
@@ -355,7 +363,7 @@ it.effect("a launch steps an inherited mode down to the provider's, and refuses 
     const pi = ProviderInstanceId.make("pi");
     const launchPi = Effect.fn("test.launchPi")(function* (runtimeMode?: RuntimeMode) {
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-      const { projectId, dependencies } = clientLaunchHarness({
+      const { projectId, dependencies } = yield* clientLaunchHarness({
         runtimeModeCeiling: "auto",
         launched,
         providers: [
@@ -409,7 +417,7 @@ it.effect("a worker launched by a thread starts with that thread's tool override
   Effect.gen(function* () {
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
     const toolOverrides = { mcpServers: { github: true }, skills: { "grill-me": false } };
-    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+    const { projectId, modelSelection, dependencies } = yield* clientLaunchHarness({
       runtimeModeCeiling: "full-access",
       launched,
       callerThread: {
@@ -483,7 +491,7 @@ it.effect("a launch with a model its provider does not advertise creates no thre
             ]
           : [],
     }));
-    const { projectId, dependencies } = clientLaunchHarness({
+    const { projectId, dependencies } = yield* clientLaunchHarness({
       runtimeModeCeiling: "auto",
       launched,
       providers,
@@ -536,7 +544,7 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
     const launchAs = (runtimeModeCeiling: "approval-required" | "full-access") =>
       Effect.gen(function* () {
         const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-        const { projectId, dependencies } = clientLaunchHarness({
+        const { projectId, dependencies } = yield* clientLaunchHarness({
           runtimeModeCeiling,
           launched,
           providers: [
@@ -616,7 +624,7 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
 it.effect("a launch retried with the same clientRequestId replays the first one", () =>
   Effect.gen(function* () {
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-    const { projectId, dependencies } = clientLaunchHarness({
+    const { projectId, dependencies } = yield* clientLaunchHarness({
       runtimeModeCeiling: "auto",
       launched,
     });
@@ -667,7 +675,7 @@ it.effect("a launch binds only an existing checkout that is one of the project's
     yield* fileSystem.makeDirectory(outside);
 
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+    const { projectId, modelSelection, dependencies } = yield* clientLaunchHarness({
       runtimeModeCeiling: "auto",
       launched,
       workspaceRoot: repo,
@@ -762,7 +770,7 @@ it.effect("a launch binds only an existing checkout that is one of the project's
 it.effect("a launch into a new worktree creates nothing when its base ref has no commit", () =>
   Effect.gen(function* () {
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-    const { projectId, dependencies } = clientLaunchHarness({
+    const { projectId, dependencies } = yield* clientLaunchHarness({
       runtimeModeCeiling: "auto",
       launched,
       checkWorktreeBase: ({ projectId, workspaceStrategy }) =>
@@ -829,7 +837,7 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
     for (const source of ["setting", "t3.json"] as const) {
       const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-env-mode-" });
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-      const { projectId, dependencies } = clientLaunchHarness({
+      const { projectId, dependencies } = yield* clientLaunchHarness({
         runtimeModeCeiling: "auto",
         launched,
         workspaceRoot: repo,
@@ -884,7 +892,7 @@ it.effect("a defaulted worktree launch stays shared only when Git says HEAD has 
     ] as const) {
       const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-head-" });
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-      const { projectId, dependencies } = clientLaunchHarness({
+      const { projectId, dependencies } = yield* clientLaunchHarness({
         runtimeModeCeiling: "auto",
         launched,
         workspaceRoot: repo,
@@ -938,7 +946,7 @@ it.effect("a defaulted worktree launch stays shared only when Git says HEAD has 
 
 it.effect("a client that is not a linked environment cannot import a thread", () =>
   Effect.gen(function* () {
-    const { modelSelection, dependencies } = clientLaunchHarness({
+    const { modelSelection, dependencies } = yield* clientLaunchHarness({
       runtimeModeCeiling: "full-access",
       launched: [],
     });
@@ -999,7 +1007,7 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
           }
         : {}),
     }));
-    const { projectId, dependencies } = clientLaunchHarness({
+    const { projectId, dependencies } = yield* clientLaunchHarness({
       runtimeModeCeiling: "full-access",
       launched,
       fallbackModel,
@@ -1042,7 +1050,7 @@ const deletedProject = (id: ProjectId) => ({
 it.effect("an agent cannot delete the built-in scratch project, even with force", () =>
   Effect.gen(function* () {
     const deleted: Array<ProjectId> = [];
-    const harness = clientLaunchHarness({ runtimeModeCeiling: "full-access", launched: [] });
+    const harness = yield* clientLaunchHarness({ runtimeModeCeiling: "full-access", launched: [] });
     const dependencies = Layer.merge(
       harness.dependencies,
       Layer.mergeAll(
@@ -1075,5 +1083,37 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
       code: "invalid_request",
       message: expect.stringMatching(/scratch|no project/i),
     });
+  }),
+);
+
+it.effect("a project read reports the automatic pull that Settings applies", () =>
+  Effect.gen(function* () {
+    const harness = yield* clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      defaultAutoPull: true,
+      launched: [],
+    });
+    const dependencies = Layer.merge(
+      harness.dependencies,
+      Layer.mock(Project.ProjectService)({
+        // The record keeps its legacy `autoPull: false`; Settings decides whether pulls run.
+        getById: (id) =>
+          Effect.succeedSome({
+            ...deletedProject(id),
+            deletedAt: null,
+          } as unknown as ProjectRecord),
+      }),
+    );
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+
+    const result = yield* toolkit
+      .handle("t3_project_read", { projectId: harness.projectId })
+      .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+
+    expect(result.at(-1)?.result).toMatchObject({ id: harness.projectId, autoPull: true });
   }),
 );
