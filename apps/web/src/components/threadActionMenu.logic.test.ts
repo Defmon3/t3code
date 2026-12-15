@@ -100,33 +100,39 @@ describe("buildThreadActionMenuItems", () => {
 });
 
 describe("buildSidebarThreadMenuItems", () => {
-  it("keeps guest sharing, copying and triage open to read-only clients", () => {
-    const items = buildSidebarThreadMenuItems({
-      ...baseState,
-      canOperate: false,
-      canTriage: true,
-      grouped: false,
-      branch: "main",
-      canShareWithGuest: true,
-      canContinueElsewhere: true,
-      canMoveWorkspace: true,
-      confirmsDelete: true,
-    });
-    const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
-      list.flatMap((item) => [
-        ...(item.disabled ? [item.id] : []),
-        ...disabled(item.children ?? []),
+  it.each([null, "main"])(
+    "keeps draft creation, sharing, copying and triage open to read-only clients (branch: %s)",
+    (branch) => {
+      const items = buildSidebarThreadMenuItems({
+        ...baseState,
+        canOperate: false,
+        canTriage: true,
+        grouped: false,
+        branch,
+        canShareWithGuest: true,
+        canContinueElsewhere: true,
+        canMoveWorkspace: true,
+        confirmsDelete: true,
+      });
+      const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
+        list.flatMap((item) => [
+          ...(item.disabled ? [item.id] : []),
+          ...disabled(item.children ?? []),
+        ]);
+      expect(disabled(items)).toEqual([
+        "pin",
+        "rename",
+        "regenerate-title",
+        "organize",
+        "group",
+        "move-workspace",
+        "continue-elsewhere",
+        "archive",
+        "delete",
       ]);
-    expect(disabled(items)).toEqual([
-      "pin",
-      "rename",
-      "regenerate-title",
-      "organize",
-      "group",
-      "move-workspace",
-      "continue-elsewhere",
-      "archive",
-      "delete",
-    ]);
-  });
+      expect(items.find((item) => item.id === "new-thread-on-branch")).toEqual(
+        branch ? expect.objectContaining({ label: `New thread on ${branch}` }) : undefined,
+      );
+    },
+  );
 });
