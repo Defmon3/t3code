@@ -18,7 +18,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, CircleDotIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -30,12 +30,13 @@ import {
 import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { useClientSettings } from "~/hooks/useSettings";
 import { readLocalApi } from "~/localApi";
-import { useProjects } from "../../state/entities";
+import { useProjects, useQuietThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { primaryServerKeybindingsAtom } from "../../state/server";
@@ -50,8 +51,7 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
-import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
-import { useThreadShell } from "~/state/entities";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { textDirection } from "~/textDirection";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
@@ -502,11 +502,20 @@ export const ChatHeader = memo(function ChatHeader({
   );
 });
 
-function HeaderIssueLinks({
-  threadRef,
-}: {
-  threadRef: Parameters<typeof ThreadDetailsIssueRows>[0]["threadRef"];
-}) {
-  const links = useThreadShell(threadRef)?.issues;
-  return links?.length ? <ThreadDetailsIssueRows threadRef={threadRef} links={links} /> : null;
+function HeaderIssueLinks({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const issueCount = useQuietThreadShell(threadRef)?.issues?.length ?? 0;
+  if (issueCount === 0) return null;
+
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      aria-label={gt`Linked issues`}
+      onClick={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
+    >
+      <CircleDotIcon aria-hidden className="size-3.5" />
+      {issueCount}
+    </Button>
+  );
 }
