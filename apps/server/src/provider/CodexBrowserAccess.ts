@@ -22,7 +22,7 @@ class BrowserAccessError extends Schema.TaggedError<BrowserAccessError>()(
   }
 }
 
-const AccessParams = Schema.Struct({
+const SignedAccessParams = Schema.Struct({
   executorId: Schema.NonEmptyString,
   sessionId: Schema.NonEmptyString,
   turnId: Schema.NonEmptyString,
@@ -32,7 +32,11 @@ const AccessRequest = Schema.Struct({
   jsonrpc: Schema.Literal("2.0"),
   id: Schema.Union([Schema.String, Schema.Finite]),
   method: Schema.Literal("browser/access"),
-  params: AccessParams,
+  params: Schema.Struct({
+    ...SignedAccessParams.fields,
+    browserSessionId: Schema.optionalKey(Schema.String),
+    prepareIab: Schema.optionalKey(Schema.Literal(true)),
+  }),
 });
 const decodeJson = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown));
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -44,7 +48,7 @@ const littleEndian = NodeOS.endianness() === "LE";
 const MAX_FRAME_BYTES = 8 * 1024 * 1024;
 
 export const make = Effect.fn("CodexBrowserAccess.make")(function* (options: {
-  readonly authorize: (request: typeof AccessParams.Type) => Effect.Effect<boolean>;
+  readonly authorize: (request: typeof SignedAccessParams.Type) => Effect.Effect<boolean>;
 }) {
   const platform = yield* HostProcess.Platform;
   const executorId = NodeCrypto.randomUUID();
@@ -109,17 +113,21 @@ export const make = Effect.fn("CodexBrowserAccess.make")(function* (options: {
                 const parsed = decodeJson(new TextDecoder("utf-8", { fatal: true }).decode(frame));
                 if (!isRequest(parsed))
                   throw new Error("Invalid Codex browser authorization request.");
-                // why: The native host verifies the original parameter property order.
+                // why: The native host verifies the signed fields in their original wire order.
                 return parsed;
               },
               catch: (cause) => new BrowserAccessError({ operation: "request", cause }),
             });
+            const {
+              browserSessionId: _browserSessionId,
+              prepareIab: _prepareIab,
+              ...signedRequest
+            } = request.params;
             const allowed =
-              request.params.executorId === executorId &&
-              (yield* options.authorize(request.params));
+              signedRequest.executorId === executorId && (yield* options.authorize(signedRequest));
             const payload = yield* encodeJson({
               domain: "codex.browserAccess.v1",
-              request: request.params,
+              request: signedRequest,
               allowed,
             }).pipe(
               Effect.mapError((cause) => new BrowserAccessError({ operation: "request", cause })),

@@ -26,6 +26,7 @@ const Payload = Schema.Struct({
   allowed: Schema.Boolean,
 });
 const params = { sessionId: "native-session", turnId: "native-turn", nonce: "nonce-1" };
+const browserSessionId = "browser-session";
 const decodeResponse = Schema.decodeUnknownEffect(Schema.fromJsonString(Response));
 const decodePayload = Schema.decodeEffect(Schema.fromJsonString(Payload));
 
@@ -81,6 +82,14 @@ describe("CodexBrowserAccess", () => {
     },
     {
       permission: true,
+      executor: "own",
+      sessionId: params.sessionId,
+      turnId: params.turnId,
+      browserParams: { browserSessionId },
+      allowed: true,
+    },
+    {
+      permission: true,
       executor: "other",
       sessionId: params.sessionId,
       turnId: params.turnId,
@@ -105,9 +114,10 @@ describe("CodexBrowserAccess", () => {
       executor: "own",
       sessionId: params.sessionId,
       turnId: params.turnId,
+      browserParams: { browserSessionId, prepareIab: true },
       allowed: false,
     },
-  ])("signs the permission result for $executor/$sessionId/$turnId/$permission", (testCase) =>
+  ])("signs access for $executor/$sessionId/$turnId/$permission $browserParams", (testCase) =>
     Effect.gen(function* () {
       const access = yield* CodexBrowserAccess.make({
         authorize: (request) =>
@@ -117,16 +127,24 @@ describe("CodexBrowserAccess", () => {
               request.turnId === params.turnId,
           ),
       });
-      const request = {
-        nonce: params.nonce,
-        turnId: testCase.turnId,
-        sessionId: testCase.sessionId,
-        executorId:
-          testCase.executor === "own" ? access.environment.BROWSER_USE_ACCESS_EXECUTOR_ID : "other",
-      };
+      const { sessionId, turnId, browserParams } = testCase;
+      const { nonce } = params;
+      const executorId =
+        testCase.executor === "own" ? access.environment.BROWSER_USE_ACCESS_EXECUTOR_ID : "other";
+      const request =
+        browserParams === undefined
+          ? { nonce, turnId, sessionId, executorId }
+          : { executorId, sessionId, turnId, nonce };
       const body = yield* exchange(
         access.environment.BROWSER_USE_ACCESS_PIPE_PATH,
-        frame(JSON.stringify({ jsonrpc: "2.0", id: 7, method: "browser/access", params: request })),
+        frame(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 7,
+            method: "browser/access",
+            params: { ...request, ...browserParams },
+          }),
+        ),
         true,
       );
       const response = yield* decodeResponse(body);
@@ -174,6 +192,18 @@ describe("CodexBrowserAccess", () => {
       id: 1,
       method: "browser/access",
       params: { ...params, executorId: "test", nonce: 1 },
+    }),
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "browser/access",
+      params: { ...params, executorId: "test", browserSessionId: 1 },
+    }),
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "browser/access",
+      params: { ...params, executorId: "test", browserSessionId, prepareIab: false },
     }),
   ])("closes malformed requests without granting access: %s", (body) =>
     Effect.gen(function* () {
