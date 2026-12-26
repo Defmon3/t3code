@@ -1,8 +1,5 @@
 import {
   HookApprovalRequestId,
-  ProviderInstanceId,
-  type ProviderSessionId,
-  ThreadId,
   type HookApprovalBypass,
   type HookApprovalDecision,
   type HookApprovalGrant,
@@ -10,7 +7,9 @@ import {
   type HookApprovalRequest,
   type HookApprovalRespondInput,
   type HookApprovalScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/hookApproval";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -21,7 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
 
 interface Credential {

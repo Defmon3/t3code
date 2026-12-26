@@ -1,11 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import {
-  IssueTrackerKind,
-  ProjectId,
-  SourceControlProviderKind,
-  type IssueListEntry,
-  type PullRequestListEntry,
-} from "@t3tools/contracts";
+import { IssueTrackerKind, type IssueListEntry } from "@t3tools/contracts/issue";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { type PullRequestListEntry } from "@t3tools/contracts/pullRequest";
 import {
   issueItem,
   pullRequestItem,

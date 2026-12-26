@@ -223,7 +223,7 @@ describe("V2 preview upgrade", () => {
       const rebasedHistory = migrationManifest.filter(([id]) => id <= rebasedEnd);
 
       assert.deepStrictEqual(
-        reconciledV2PreviewHistory(recorded),
+        reconciledV2PreviewHistory(recorded, migrationManifest),
         rebasedHistory.map(([id, name]) => ({ id, name })),
       );
 
@@ -258,7 +258,7 @@ describe("V2 preview upgrade", () => {
 
   it.effect.each([
     70, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 108, 109, 110, 124, 138,
-    140,
+    140, 141,
   ])("appends nightly migrations without rewriting fork history through %s", (installedId) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -320,7 +320,7 @@ describe("V2 preview upgrade", () => {
         SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id`;
 
       assert.deepStrictEqual(
-        reconciledV2PreviewHistory(recorded),
+        reconciledV2PreviewHistory(recorded, migrationManifest),
         migrationManifest.filter(([id]) => id <= 60).map(([id, name]) => ({ id, name })),
       );
 
@@ -333,6 +333,39 @@ describe("V2 preview upgrade", () => {
         SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id`;
       assert.deepStrictEqual(
         history.map((row) => [row.migration_id, row.name] as const),
+        migrationManifest,
+      );
+      assert.deepStrictEqual(yield* runMigrations(), []);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("rebases official nightly history through migration 185 without colliding ids", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations();
+      yield* sql`DROP TABLE work_item_links`;
+      yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id >= 61`;
+      const official = migrationManifest.filter(([id]) => (id >= 64 && id <= 108) || id >= 111);
+      for (const [index, [, name]] of official.entries()) {
+        yield* sql`INSERT INTO effect_sql_migrations (migration_id, name)
+          VALUES (${61 + index}, ${name})`;
+      }
+      const readHistory = sql<{ readonly id: number; readonly name: string }>`
+        SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
+      `;
+      const recorded = yield* readHistory;
+      assert.deepStrictEqual(recorded.at(-1), { id: 185, name: "FewerEventIndexWrites" });
+
+      assert.deepStrictEqual(yield* runMigrations(), [
+        [61, "ProjectSkillShortcuts"],
+        [62, "ProjectionThreadIssues"],
+        [63, "WorkItemLinks"],
+        [109, "CanonicalizeLegacyThreadIssueLinks"],
+        [110, "WorkItemLinkDisplayKeys"],
+      ]);
+      const history = yield* readHistory;
+      assert.deepStrictEqual(
+        history.map(({ id, name }) => [id, name] as const),
         migrationManifest,
       );
       assert.deepStrictEqual(yield* runMigrations(), []);
@@ -361,6 +394,7 @@ describe("V2 preview upgrade", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* seedPreview;
       const imports = yield* sql`SELECT * FROM orchestration_v2_legacy_imports`;
+      // The preview ran V2 as migration 53. The upgrade renumbers it to 55 and runs the rest.
       assert.deepStrictEqual(
         yield* runMigrations(),
         migrationManifest.filter(([id]) => id >= 53 && id !== 55),
@@ -494,6 +528,7 @@ describe("V2 preview upgrade", () => {
         assert.deepStrictEqual(
           reconciledV2PreviewHistory(
             issueHistory.map((row) => ({ id: row.migration_id, name: row.name })),
+            migrationManifest,
           ),
           migrationManifest
             .filter(([id]) => id < (issueId === 62 ? 64 : issueId))
@@ -557,6 +592,7 @@ describe("V2 preview upgrade", () => {
         assert.isNull(
           reconciledV2PreviewHistory(
             history.map((row) => ({ id: row.migration_id, name: row.name })),
+            migrationManifest,
           ),
         );
         assert.ok(Exit.isFailure(yield* Effect.exit(runMigrations())));

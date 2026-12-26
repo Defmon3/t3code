@@ -1,6 +1,6 @@
-import type { VcsHistoryRef } from "@t3tools/contracts";
-import { msg } from "gt-react";
-import { type MessageResolver, m } from "../../i18n/messages";
+import type { VcsHistoryRef } from "@t3tools/contracts/git";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
 
 export type GitHistorySyncAction = "fetch" | "pull" | "push";
 
@@ -13,7 +13,7 @@ export interface GitHistorySyncActionState {
 
 export function resolveGitHistorySyncActions(
   selectedRef: VcsHistoryRef | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<GitHistorySyncActionState> {
   if (selectedRef === null) {
     return (["fetch", "pull", "push"] as const).map((action) => ({

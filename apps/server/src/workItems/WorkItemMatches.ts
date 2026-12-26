@@ -1,12 +1,11 @@
 import {
   WorkItemMatchError,
-  type IssueDetail,
-  type IssueError,
-  type PullRequestDetail,
   type WorkItemMatchInput,
   type WorkItemMatchResult,
   type WorkItemTaskSourceRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workItem";
+import { type IssueDetail, type IssueError } from "@t3tools/contracts/issue";
+import { type PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

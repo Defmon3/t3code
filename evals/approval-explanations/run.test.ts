@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ApprovalExplanationContent } from "@t3tools/contracts";
+import type { ApprovalExplanationContent } from "@t3tools/contracts/approvalExplanation";
 
 import { cases, gradeSample } from "./run.ts";
 

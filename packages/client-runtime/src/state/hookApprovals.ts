@@ -1,23 +1,28 @@
+import { EnvironmentId, RuntimeRequestId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ExecutionEnvironmentCapabilities,
+  ScopedThreadRef,
+} from "@t3tools/contracts/environment";
+import type {
+  HookApprovalBypass,
+  HookApprovalDecision,
+  HookApprovalDuration,
+  HookApprovalRequest,
+} from "@t3tools/contracts/hookApproval";
 import {
-  RuntimeRequestId,
-  EnvironmentId,
   PendingApprovalDetailsInput,
-  type ExecutionEnvironmentCapabilities,
-  type HookApprovalBypass,
-  type HookApprovalDecision,
-  type HookApprovalDuration,
-  type HookApprovalRequest,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type ThreadId,
   type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@t3tools/contracts/providerPolicy";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {

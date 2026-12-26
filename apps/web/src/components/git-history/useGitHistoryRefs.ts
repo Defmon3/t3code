@@ -1,4 +1,5 @@
-import type { EnvironmentId, VcsHistoryRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { VcsHistoryRef } from "@t3tools/contracts/git";
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 

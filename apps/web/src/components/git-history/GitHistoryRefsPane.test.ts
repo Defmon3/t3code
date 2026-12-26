@@ -1,4 +1,4 @@
-import type { VcsHistoryRef } from "@t3tools/contracts";
+import type { VcsHistoryRef } from "@t3tools/contracts/git";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildGitRefTree } from "../../lib/gitRefTree";

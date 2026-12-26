@@ -4,7 +4,7 @@ import {
   approvalExplanationView,
   approvalRejectionDraftKey,
 } from "@t3tools/client-runtime/state/approval-explanations";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ApprovalResponder } from "@t3tools/client-runtime/state/thread-requests";
 import { useMessages } from "gt-react";
 import { useId, useState } from "react";
@@ -56,6 +56,7 @@ export function ComposerCommandApproval({
       <ComposerBanner.Actions>
         <ComposerPendingApprovalActions
           key={approvalRejectionDraftKey(threadRef, approval)}
+          environmentId={threadRef.environmentId}
           requestId={approval.requestId}
           disabled={disabled}
           isResponding={isResponding}

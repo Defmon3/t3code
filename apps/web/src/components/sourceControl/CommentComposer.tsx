@@ -1,5 +1,5 @@
 import type { AtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { CircleCheckIcon, MessageSquareIcon, RotateCcwIcon, SendIcon, XIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useRef, useState } from "react";

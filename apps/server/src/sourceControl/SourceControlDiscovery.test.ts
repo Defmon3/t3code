@@ -1,122 +1,54 @@
-import {
-  SourceControlProviderKind,
-  type VcsError,
-  VcsProcessExitError,
-  VcsProcessSpawnError,
-  VcsProcessTimeoutError,
-} from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { type VcsError, VcsProcessSpawnError } from "@t3tools/contracts/vcs";
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as ConfigProvider from "effect/ConfigProvider";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as PlatformError from "effect/PlatformError";
-import {
-  providerAuth,
-  type SourceControlProviderDiscoverySpec,
-} from "@t3tools/source-control-core/server/discovery";
+import { providerAuth } from "@t3tools/source-control-core/server/discovery";
 import {
   fakeDiscovery,
   fakeSourceControlProvider,
 } from "@t3tools/source-control-testing/fakeSourceControlDriver";
 import * as Schema from "effect/Schema";
-import { ChildProcessSpawner } from "effect/process";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerConfig from "../config.ts";
-import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import * as AzureDevOpsCli from "@t3tools/source-control-azure-devops/server/AzureDevOpsCli";
-import * as AzureDevOpsPullRequestCli from "@t3tools/source-control-azure-devops/server/AzureDevOpsPullRequestCli";
-import * as BitbucketApi from "@t3tools/source-control-bitbucket/server/BitbucketApi";
-import * as BitbucketPullRequestApi from "@t3tools/source-control-bitbucket/server/BitbucketPullRequestApi";
-import * as GitHubRest from "@t3tools/source-control-github/server/GitHubRest";
-import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
-import * as GitHubPullRequestApi from "@t3tools/source-control-github/server/GitHubPullRequestApi";
-import * as GitLabCli from "@t3tools/source-control-gitlab/server/GitLabCli";
-import * as GitLabPullRequestCli from "@t3tools/source-control-gitlab/server/GitLabPullRequestCli";
 import * as ForgejoCli from "@t3tools/source-control-forgejo/server/ForgejoCli";
-import * as GitCafeApi from "@t3tools/source-control-gitcafe/server/GitCafeApi";
-import * as GitCafeCredentials from "@t3tools/source-control-gitcafe/server/GitCafeCredentials";
 import * as ForgejoPullRequestProvider from "@t3tools/source-control-forgejo/server/ForgejoPullRequestProvider";
 import * as ForgejoSourceControlProvider from "@t3tools/source-control-forgejo/server/ForgejoSourceControlProvider";
 import * as SourceControlDiscovery from "./SourceControlDiscovery.ts";
 import * as SourceControlProviderRegistry from "./SourceControlProviderRegistry.ts";
 import * as SourceControlBuiltInDrivers from "./builtInDrivers.ts";
-import * as ServerSourceControlHost from "./ServerSourceControlHost.ts";
-import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
+import type * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 
-const layerSourceControlProviderRegistryTest = (input: {
-  readonly bitbucket: Partial<BitbucketApi.BitbucketApi["Service"]>;
-  readonly process: Partial<VcsProcess.VcsProcess["Service"]>;
-}) =>
-  SourceControlProviderRegistry.layer.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        ServerConfig.layerTest(process.cwd(), {
-          prefix: "t3-source-control-registry-test-",
-        }).pipe(Layer.provide(NodeServices.layer)),
-        Layer.mock(AzureDevOpsCli.AzureDevOpsCli)({}),
-        Layer.mock(AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCli)({}),
-        Layer.mock(BitbucketApi.BitbucketApi)(input.bitbucket),
-        Layer.mock(BitbucketPullRequestApi.BitbucketPullRequestApi)({}),
-        ServerSettings.ServerSettingsService.layerTest(),
-        Layer.mock(GitHubPullRequestApi.GitHubPullRequestApi)({}),
-        Layer.mock(GitHubRest.GitHubRest)({}),
-        // The GitHub provider's GraphQL reads go through these; no test here makes one.
-        Layer.mock(GitHubRequestPolicy.GitHubRequestPolicy)({}),
-        Layer.succeed(
-          HttpClient.HttpClient,
-          HttpClient.make(() => Effect.die(new Error("Unexpected GitHub GraphQL read"))),
-        ),
-        Layer.mock(GitVcsDriver.GitVcsDriver)({}),
-        Layer.mock(GitLabCli.GitLabCli)({}),
-        Layer.mock(GitLabPullRequestCli.GitLabPullRequestCli)({}),
-        Layer.mock(ForgejoCli.ForgejoCli)({ listLogins: () => Effect.succeed([]) }),
-        Layer.mock(GitCafeApi.GitCafeApi)({}),
-        Layer.mock(GitCafeCredentials.GitCafeCredentials)({
-          cliEnv: () => Effect.succeed({}),
-        }),
-        Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({}),
-        Layer.mock(VcsProcess.VcsProcess)(input.process),
-        ServerSourceControlHost.layer.pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              Layer.mock(VcsProcess.VcsProcess)(input.process),
-              ServerSettings.ServerSettingsService.layerTest(),
-              Layer.mock(GitVcsDriver.GitVcsDriver)({}),
-              Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({}),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-
-const processOutput = (
-  stdout: string,
-  options?: {
-    readonly stderr?: string;
-    readonly exitCode?: ChildProcessSpawner.ExitCode;
-  },
-): VcsProcess.VcsProcessOutput => ({
-  exitCode: options?.exitCode ?? ChildProcessSpawner.ExitCode(0),
-  stdout,
-  stderr: options?.stderr ?? "",
-  stdoutTruncated: false,
-  stderrTruncated: false,
-});
+const processOutput = TestSourceControlHost.processOutput;
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+const fixtureToken = "forge-probe-token";
+const forgejoKeys = FileSystem.makeNoop({
+  exists: () => Effect.succeed(true),
+  readFileString: () =>
+    Effect.succeed(
+      encodeJson({ hosts: { "forgejo.test": { type: "Application", token: fixtureToken } } }),
+    ),
+});
 
 it.effect("reads Forgejo details and keeps review summaries out of GETs", () => {
   const methods: string[] = [];
@@ -211,18 +143,7 @@ it.effect("reads Forgejo details and keeps review summaries out of GETs", () => 
       Object.assign(fetchReview, { preconnect: () => undefined }),
     ),
     Effect.provide(FetchHttpClient.layer),
-    Effect.provideService(
-      FileSystem.FileSystem,
-      FileSystem.makeNoop({
-        exists: () => Effect.succeed(true),
-        readFileString: () =>
-          Effect.succeed(
-            encodeJson({
-              hosts: { "forgejo.test": { type: "Application", token: "test-token" } },
-            }),
-          ),
-      }),
-    ),
+    Effect.provideService(FileSystem.FileSystem, forgejoKeys),
     Effect.provide(
       TestSourceControlHost.layer({
         process: {
@@ -244,115 +165,124 @@ it.effect("reads Forgejo details and keeps review summaries out of GETs", () => 
 });
 
 it.effect("probes provider authentication without exposing token details", () => {
-  const processMock = {
-    run: (input: VcsProcess.VcsProcessInput) => {
-      if (input.command === "az" && input.args.join(" ") === "version --output yaml") {
-        return Effect.succeed(processOutput("azure-cli: test\n"));
-      }
-      if (
-        input.args[0] === "--version" ||
-        (input.command === "gt" && input.args[0] === "version")
-      ) {
-        return Effect.succeed(processOutput(`${input.command} version test\n`));
-      }
-      if (input.command === "gh" && input.args.join(" ") === "auth status --json hosts") {
-        return Effect.succeed(
-          processOutput(
-            encodeJson({
-              hosts: {
-                "github.com": [
-                  {
-                    state: "success",
-                    active: true,
-                    host: "github.com",
-                    login: "octocat",
-                    tokenSource: "keyring",
-                    gitProtocol: "ssh",
-                  },
-                ],
-              },
-            }),
-          ),
-        );
-      }
-      if (input.command === "glab" && input.args.join(" ") === "auth status") {
-        return Effect.succeed(
-          processOutput(`gitlab.com
-Logged in to gitlab.com as gitlab-user
-`),
-        );
-      }
-      if (input.command === "origin" && input.args.join(" ") === "auth status --json") {
-        return Effect.succeed(
-          processOutput(encodeJson({ authenticated: false, tokenValid: false })),
-        );
-      }
-      if (
-        input.command === "gt" &&
-        input.args.join(" ") === "auth status --verify --json host,user,active,verified,error"
-      ) {
-        return Effect.succeed(
-          processOutput(
-            encodeJson([
-              {
-                host: "https://forgejo.example.com",
-                user: "forgejo-user",
-                active: true,
-                verified: true,
-              },
-            ]),
-          ),
-        );
-      }
-      if (
-        input.command === "az" &&
-        input.args.join(" ") === "account show --query user.name -o tsv"
-      ) {
-        return Effect.succeed(processOutput("azure-user@example.com\n"));
-      }
-      if (input.command === "cafe" && input.args.slice(-3).join(" ") === "auth status --json") {
-        return Effect.succeed(
-          processOutput(
-            encodeJson({ schemaVersion: 1, data: { host: "git.cafe", username: "cafe-user" } }),
-          ),
-        );
-      }
-      return Effect.fail(
-        new VcsProcessSpawnError({
-          operation: input.operation,
-          command: input.command,
-          cwd: input.cwd,
-          cause: new Error(`${input.command} not found`),
-        }),
-      );
-    },
-  } satisfies Partial<VcsProcess.VcsProcess["Service"]>;
-  const layerTest = SourceControlDiscovery.layer.pipe(
-    Layer.provide(
-      ServerConfig.layerTest(process.cwd(), {
-        prefix: "t3-source-control-auth-discovery-",
-      }),
-    ),
-    Layer.provide(Layer.mock(VcsProcess.VcsProcess)(processMock)),
-    Layer.provide(
-      layerSourceControlProviderRegistryTest({
-        process: processMock,
-        bitbucket: {
-          probeAuth: Effect.succeed({
-            status: "authenticated",
-            account: Option.some("bitbucket-user"),
-            host: Option.some("bitbucket.org"),
-            detail: Option.none(),
+  const runProbe = (
+    input: Pick<
+      SourceControlHost.SourceControlProcessInput,
+      "operation" | "command" | "args" | "cwd"
+    >,
+  ) => {
+    if (input.command === "az" && input.args.join(" ") === "version --output yaml") {
+      return Effect.succeed(processOutput("azure-cli: test\n"));
+    }
+    if (input.args[0] === "--version" || (input.command === "gt" && input.args[0] === "version")) {
+      return Effect.succeed(processOutput(`${input.command} version test\n`));
+    }
+    if (input.command === "gh" && input.args.join(" ") === "auth status --json hosts") {
+      return Effect.succeed(
+        processOutput(
+          encodeJson({
+            hosts: {
+              "github.com": [
+                {
+                  state: "success",
+                  active: true,
+                  host: "github.com",
+                  login: "octocat",
+                  tokenSource: "keyring",
+                  token: fixtureToken,
+                  gitProtocol: "ssh",
+                },
+              ],
+            },
           }),
-        },
+        ),
+      );
+    }
+    if (input.command === "glab" && input.args.join(" ") === "auth status") {
+      return Effect.succeed(processOutput("gitlab.com\nLogged in to gitlab.com as gitlab-user\n"));
+    }
+    if (input.command === "origin" && input.args.join(" ") === "auth status --json") {
+      return Effect.succeed(processOutput(encodeJson({ authenticated: false, tokenValid: false })));
+    }
+    if (
+      input.command === "gt" &&
+      input.args.join(" ") === "auth status --verify --json host,user,active,verified,error"
+    ) {
+      return Effect.succeed(
+        processOutput(
+          encodeJson([
+            {
+              host: "https://forgejo.example.com",
+              user: "forgejo-user",
+              active: true,
+              verified: true,
+            },
+          ]),
+        ),
+      );
+    }
+    if (
+      input.command === "az" &&
+      input.args.join(" ") === "account show --query user.name -o tsv"
+    ) {
+      return Effect.succeed(processOutput("azure-user@example.com\n"));
+    }
+    if (input.command === "cafe" && input.args.slice(0, 3).join(" ") === "auth http credential") {
+      return Effect.succeed(processOutput("password=" + fixtureToken + "\n"));
+    }
+    if (input.command === "cafe" && input.args.slice(-3).join(" ") === "auth status --json") {
+      return Effect.succeed(
+        processOutput(
+          encodeJson({ schemaVersion: 1, data: { host: "git.cafe", username: "cafe-user" } }),
+        ),
+      );
+    }
+    return Effect.fail(
+      new VcsProcessSpawnError({
+        operation: input.operation,
+        command: input.command,
+        cwd: input.cwd,
+        cause: new Error(`${input.command} not found`),
       }),
+    );
+  };
+  const layerTest = SourceControlDiscovery.layer.pipe(
+    Layer.provide(SourceControlProviderRegistry.layer),
+    Layer.provide(
+      Layer.effect(
+        SourceControlBuiltInDrivers.SourceControlDrivers,
+        SourceControlBuiltInDrivers.make,
+      ),
     ),
-    Layer.provide(SourceControlBuiltInDrivers.layer.pipe(Layer.provide(FeatureFlags.layerTest()))),
-    Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
-    Layer.provide(Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({})),
-    Layer.provide(Layer.mock(VcsProcess.VcsProcess)(processMock)),
-    Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
-    Layer.provide(FetchHttpClient.layer),
+    Layer.provideMerge(VcsDriverRegistry.layer),
+    Layer.provideMerge(
+      Layer.succeed(VcsProcess.VcsProcess, VcsProcess.VcsProcess.of({ run: runProbe })),
+    ),
+    Layer.provideMerge(TestSourceControlHost.layer({ process: { run: runProbe } })),
+    Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
+    Layer.provideMerge(SourceControlRateLimit.layer),
+    Layer.provideMerge(FeatureFlags.layerTest()),
+    Layer.provideMerge(
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-source-control-auth-discovery-" }),
+    ),
+    Layer.provideMerge(
+      Layer.effect(
+        HostProcess.HomeDirectory,
+        Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
+          fileSystem.makeTempDirectoryScoped({ prefix: "t3-forge-probe-home-" }),
+        ).pipe(Effect.orDie),
+      ),
+    ),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.succeed(HostProcess.Environment, {}),
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make((request) => Effect.die("Unexpected provider request: " + request.url)),
+        ),
+      ),
+    ),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
 
@@ -361,12 +291,14 @@ Logged in to gitlab.com as gitlab-user
     const result = yield* discovery.discover;
 
     assert.deepStrictEqual(
-      result.sourceControlProviders.map((item) => ({
-        kind: item.kind,
-        auth: item.auth.status,
-        account: item.auth.account,
-        detail: item.auth.detail,
-      })),
+      result.sourceControlProviders
+        .filter((item) => item.kind !== "tanstack-source" && item.kind !== "bitbucket-data-center")
+        .map((item) => ({
+          kind: item.kind,
+          auth: item.auth.status,
+          account: item.auth.account,
+          detail: item.auth.detail,
+        })),
       [
         {
           kind: SourceControlProviderKind.make("github"),
@@ -414,6 +346,7 @@ Logged in to gitlab.com as gitlab-user
         },
       ],
     );
+    assert.notInclude(encodeJson(result), fixtureToken);
   }).pipe(Effect.provide(layerTest), Effect.provideService(SpawnExecutableResolution, onPath));
 });
 
@@ -466,67 +399,69 @@ it.effect(
         cwd: source,
         args: ["rev-parse", "HEAD"],
       })).stdout.trim();
+      yield* git.run({
+        operation: "test.setup",
+        command: "git",
+        cwd,
+        args: ["remote", "set-url", "origin", "https://forgejo.test/reviewer/project.git"],
+      });
       const fetched: string[] = [];
-      const host = yield* SourceControlHost.SourceControlHost;
-      const provider = yield* ForgejoSourceControlProvider.make.pipe(
-        Effect.provideService(
-          SourceControlHost.SourceControlHost,
-          SourceControlHost.SourceControlHost.of({
-            settings: host.settings,
-            git: host.git,
+      const sshUrl = "git@forgejo.test:reviewer/project.git";
+      const provider = yield* Effect.gen(function* () {
+        const cli = yield* ForgejoCli.make.pipe(
+          Effect.provideService(FileSystem.FileSystem, forgejoKeys),
+        );
+        return yield* ForgejoSourceControlProvider.make.pipe(
+          Effect.provideService(ForgejoCli.ForgejoCli, cli),
+        );
+      }).pipe(
+        Effect.provide(
+          TestSourceControlHost.layer({
             process: {
               run: (input) => {
+                if (input.command === "fj") {
+                  assert.deepStrictEqual(input.args, ["--host", "https://forgejo.test", "whoami"]);
+                  return Effect.succeed(processOutput(""));
+                }
+                assert.strictEqual(input.command, "git");
                 if (input.args[0] !== "fetch") return git.run(input);
                 const url = input.args[2];
                 assert.isDefined(url);
-                fetched.push(url!);
+                fetched.push(url);
                 return git.run({
                   ...input,
-                  args: input.args.map((arg) =>
-                    arg === "git@forgejo.test:reviewer/project.git" ? source : arg,
-                  ),
+                  args: input.args.map((arg) => (arg === sshUrl ? source : arg)),
                 });
               },
             },
           }),
         ),
-        Effect.provide(
-          Layer.mock(ForgejoCli.ForgejoCli)({
-            resolveRepository: () =>
-              Effect.succeed({
-                command: "fj",
-                login: "work",
-                repository: "reviewer/project",
-                baseUrl: "https://forgejo.test",
-              }),
-            api: (input) => {
-              assert.include(
-                ["repos/reviewer/project", "repos/reviewer/project/pulls/42"],
-                input.path,
-              );
-              return Effect.succeed(
-                processOutput(
-                  encodeJson(
-                    input.path.endsWith("/pulls/42")
-                      ? {
-                          number: 42,
-                          title: "Checkout",
-                          html_url: "https://forgejo.test/reviewer/project/pulls/42",
-                          state: "open",
-                          merged: false,
-                          base: { ref: "main", sha: base, repo: null },
-                          head: { ref: "feature", sha: head, repo: null },
-                        }
-                      : {
-                          full_name: "reviewer/project",
-                          clone_url: source,
-                          ssh_url: "git@forgejo.test:reviewer/project.git",
-                          default_branch: "main",
-                        },
-                  ),
-                ),
-              );
-            },
+        Effect.provideService(
+          HttpClient.HttpClient,
+          HttpClient.make((request) => {
+            const repository = "https://forgejo.test/api/v1/repos/reviewer/project";
+            assert.strictEqual(request.method, "GET");
+            assert.include([repository, repository + "/pulls/42"], request.url);
+            const body =
+              request.url === repository
+                ? {
+                    full_name: "reviewer/project",
+                    clone_url: source,
+                    ssh_url: sshUrl,
+                    default_branch: "main",
+                  }
+                : {
+                    number: 42,
+                    title: "Checkout",
+                    html_url: "https://forgejo.test/reviewer/project/pulls/42",
+                    state: "open",
+                    merged: false,
+                    base: { ref: "main", sha: base, repo: null },
+                    head: { ref: "feature", sha: head, repo: null },
+                  };
+            return Effect.succeed(
+              HttpClientResponse.fromWeb(request, new Response(encodeJson(body))),
+            );
           }),
         ),
       );
@@ -584,7 +519,7 @@ it.effect(
             baseUrl: "https://forgejo.test",
           },
           remoteName: "origin",
-          remoteUrl: "git@forgejo.test:maria/project.git",
+          remoteUrl: sshUrl,
         },
       });
       assert.strictEqual(
@@ -604,18 +539,10 @@ it.effect(
         yield* fs.readFileString(path.join(cwd, "feature.txt")),
         "pull request change\n",
       );
-      assert.deepStrictEqual(fetched, [source, source, "git@forgejo.test:reviewer/project.git"]);
+      assert.deepStrictEqual(fetched, [source, source, sshUrl]);
     }).pipe(
       Effect.scoped,
-      Effect.provide(
-        ServerSourceControlHost.layer.pipe(
-          Layer.provideMerge(VcsProcess.layer),
-          Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
-          Layer.provideMerge(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
-          Layer.provideMerge(Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({})),
-          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-        ),
-      ),
+      Effect.provide(VcsProcess.layer.pipe(Layer.provideMerge(NodeServices.layer))),
     ),
 );
 
@@ -628,28 +555,6 @@ const run = (
     "operation" | "command" | "args" | "cwd"
   >,
 ): Effect.Effect<SourceControlHost.SourceControlProcessOutput, VcsError> => {
-  const context = { operation: input.operation, command: input.command, cwd: input.cwd };
-  if (input.command === "slow-cli") {
-    return Effect.fail(new VcsProcessTimeoutError({ ...context, timeoutMs: 5_000 }));
-  }
-  if (input.command === "broken-cli") {
-    return Effect.fail(
-      new VcsProcessExitError({ ...context, exitCode: 1, detail: "broken-cli: bad install" }),
-    );
-  }
-  if (input.command === "absent-cli") {
-    return Effect.fail(
-      new VcsProcessSpawnError({
-        ...context,
-        cause: PlatformError.systemError({
-          _tag: "NotFound",
-          module: "ChildProcess",
-          method: "spawn",
-          pathOrDescriptor: input.command,
-        }),
-      }),
-    );
-  }
   if (input.args[0] === "--version") {
     return input.command === "missing-cli"
       ? Effect.fail(
@@ -667,10 +572,7 @@ const run = (
   );
 };
 
-const cliDiscovery = (
-  name: string,
-  executable = name === "beta" ? "missing-cli" : `${name}-cli`,
-) => ({
+const cliDiscovery = (name: string, executable = `${name}-cli`) => ({
   type: "cli" as const,
   kind: kind(name),
   label: name,
@@ -684,7 +586,7 @@ const cliDiscovery = (
 
 const defaultDiscoveries = [
   cliDiscovery("alpha"),
-  cliDiscovery("beta"),
+  cliDiscovery("beta", "missing-cli"),
   fakeDiscovery("gamma", {
     probeAuth: Effect.succeed(providerAuth({ status: "authenticated", account: "api-user" })),
   }),
@@ -692,29 +594,25 @@ const defaultDiscoveries = [
 
 const onPath = (command: string) => `/usr/local/bin/${command}`;
 
-const layerDiscovery = (
-  runProcess = run,
-  discoveries: ReadonlyArray<SourceControlProviderDiscoverySpec> = defaultDiscoveries,
-) =>
-  Layer.effect(
-    SourceControlProviderRegistry.SourceControlProviderRegistry,
-    SourceControlProviderRegistry.makeWithProviders(
-      discoveries.map((discovery) => ({
-        kind: discovery.kind,
-        provider: fakeSourceControlProvider(discovery.kind),
-        discovery,
-      })),
-    ),
-  ).pipe(
-    Layer.provideMerge(TestSourceControlHost.layer({ process: { run: runProcess } })),
-    Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
-    Layer.provideMerge(Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({})),
-    Layer.provideMerge(Layer.mock(VcsProcess.VcsProcess)({ run: runProcess })),
-    Layer.provideMerge(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3-source-control-discovery-" }),
-    ),
-    Layer.provideMerge(NodeServices.layer),
-  );
+const layerDiscovery = Layer.effect(
+  SourceControlProviderRegistry.SourceControlProviderRegistry,
+  SourceControlProviderRegistry.makeWithProviders(
+    defaultDiscoveries.map((discovery) => ({
+      kind: discovery.kind,
+      provider: fakeSourceControlProvider(discovery.kind),
+      discovery,
+    })),
+  ),
+).pipe(
+  Layer.provideMerge(TestSourceControlHost.layer({ process: { run } })),
+  Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
+  Layer.provideMerge(VcsDriverRegistry.layer),
+  Layer.provideMerge(Layer.succeed(VcsProcess.VcsProcess, VcsProcess.VcsProcess.of({ run }))),
+  Layer.provideMerge(
+    ServerConfig.layerTest(process.cwd(), { prefix: "t3-source-control-discovery-" }),
+  ),
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+);
 
 it.effect("reports every hosting integration in registry order with its sign-in", () =>
   Effect.gen(function* () {
@@ -761,7 +659,7 @@ it.effect("reports every hosting integration in registry order with its sign-in"
       ],
     );
   }).pipe(
-    Effect.provide(SourceControlDiscovery.layer.pipe(Layer.provide(layerDiscovery()))),
+    Effect.provide(SourceControlDiscovery.layer.pipe(Layer.provide(layerDiscovery))),
     Effect.provideService(SpawnExecutableResolution, onPath),
   ),
 );

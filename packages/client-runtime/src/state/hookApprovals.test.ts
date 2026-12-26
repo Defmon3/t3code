@@ -1,18 +1,22 @@
 import {
   EnvironmentId,
-  HookApprovalRequestId,
   NodeId,
   ProviderSessionId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type PendingApprovalDetails,
-  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  HookApprovalRequestId,
   type HookApprovalRequest,
   type HookApprovalDecision,
   type HookApprovalDuration,
   type HookApprovalBypass,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/hookApproval";
+import type {
+  OrchestrationV2ThreadShell,
+  PendingApprovalDetails,
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Cause from "effect/Cause";
 import { describe, expect, it } from "vite-plus/test";
@@ -38,7 +42,9 @@ import {
   sendApprovalFeedback,
   unhandledChildThreadApprovals,
 } from "./threadRequests.ts";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { EnvironmentRegistry } from "../connection/registry.ts";

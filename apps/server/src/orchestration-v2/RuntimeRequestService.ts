@@ -1,14 +1,14 @@
+import { ProviderSessionId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { HookApprovalRequestId } from "@t3tools/contracts/hookApproval";
 import {
-  ProviderApprovalDecision,
-  ProviderSessionId,
-  ProviderUserInputAnswers,
-  RuntimeRequestId,
-  HookApprovalRequestId,
-  ThreadId,
   PendingApprovalDetailsError,
   type PendingApprovalDetails,
   type PendingApprovalDetailsInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  ProviderApprovalDecision,
+  ProviderUserInputAnswers,
+} from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

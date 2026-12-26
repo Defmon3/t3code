@@ -3,22 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./shared/definition": {
-      "types": "./src/shared/definition.ts",
-      "import": "./src/shared/definition.ts"
-    },
-    "./server/GitCafeApi": {
-      "types": "./src/server/GitCafeApi.ts",
-      "import": "./src/server/GitCafeApi.ts"
-    },
-    "./server/GitCafeCredentials": {
-      "types": "./src/server/GitCafeCredentials.ts",
-      "import": "./src/server/GitCafeCredentials.ts"
-    },
-    "./server/driver": {
-      "types": "./src/server/driver.ts",
-      "import": "./src/server/driver.ts"
-    }
+    "./server/GitCafeApi": "./src/server/GitCafeApi.ts",
+    "./server/GitCafeCredentials": "./src/server/GitCafeCredentials.ts",
+    "./shared/definition": "./src/shared/definition.ts",
+    "./server/driver": "./src/server/driver.ts"
   },
   "scripts": {
     "test": "vp test run --config ../../vite.config.ts --dir ."

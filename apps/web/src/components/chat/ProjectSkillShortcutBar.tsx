@@ -18,7 +18,7 @@ import {
   PROJECT_SKILL_SHORTCUT_COLORS,
   type ProjectSkillShortcutColor,
   type ProjectSkillShortcutColors,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/project";
 import { T, useGT } from "gt-react";
 import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState, type KeyboardEvent, type MouseEvent } from "react";

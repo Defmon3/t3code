@@ -1,9 +1,9 @@
+import { HookApprovalBypass } from "@t3tools/contracts/hookApproval";
+import { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
 import {
-  HookApprovalBypass,
-  RuntimeRequestId,
   type ApprovalExplanationInput,
   type ApprovalExplanationResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/approvalExplanation";
 import * as Context from "effect/Context";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";

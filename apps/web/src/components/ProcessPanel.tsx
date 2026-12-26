@@ -1,4 +1,5 @@
-import { AuthEnvironmentMaintainScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthEnvironmentMaintainScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { T, useGT, useMessages } from "gt-react";
 import * as Option from "effect/Option";

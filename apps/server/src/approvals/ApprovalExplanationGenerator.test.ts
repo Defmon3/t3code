@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { ApprovalExplanationContent } from "@t3tools/contracts";
+import { ApprovalExplanationContent } from "@t3tools/contracts/approvalExplanation";
 import { buildApprovalExplanationPrompt } from "@t3tools/provider-core/server/textGenerationPrompts";
 import { toJsonSchemaObject } from "@t3tools/provider-core/server/textGenerationUtils";
 import * as Deferred from "effect/Deferred";

@@ -2,13 +2,13 @@ import {
   WorkItemLinkError,
   WorkItemLinksInput,
   normalizeWorkItemLinkKey,
-  type IssueDetail,
-  type PullRequestDetail,
   type WorkItemLink,
   type WorkItemLinkInput,
   type WorkItemLinksResult,
   type WorkItemUnlinkInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workItem";
+import { type IssueDetail } from "@t3tools/contracts/issue";
+import { type PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

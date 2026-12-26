@@ -1,4 +1,6 @@
-import type { EnvironmentId, ScopedThreadRef, ThreadIssueLink } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadIssueLink } from "@t3tools/contracts/issue";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { resolveIssueLinkTarget } from "@t3tools/client-runtime/issue-links";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";

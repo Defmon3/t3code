@@ -4,15 +4,15 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   normalizeWorkItemLinkKey,
-  type EnvironmentId,
-  type ScopedThreadRef,
   type WorkItemLink,
   type WorkItemLinkInput,
   type WorkItemLinkKey,
   type WorkItemMatch,
   type WorkItemMatchRelationship,
   type WorkItemTaskSourceRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workItem";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

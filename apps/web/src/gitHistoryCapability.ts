@@ -1,4 +1,4 @@
-import type { ExecutionEnvironmentCapabilities } from "@t3tools/contracts";
+import type { ExecutionEnvironmentCapabilities } from "@t3tools/contracts/environment";
 
 export function hasGitHistoryCapability(
   capabilities: Pick<ExecutionEnvironmentCapabilities, "gitHistory"> | null | undefined,

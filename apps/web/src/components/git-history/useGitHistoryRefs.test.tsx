@@ -1,4 +1,5 @@
-import { EnvironmentId, type VcsHistoryRef } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type VcsHistoryRef } from "@t3tools/contracts/git";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildGitRefTree } from "../../lib/gitRefTree";

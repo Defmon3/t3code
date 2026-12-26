@@ -7,16 +7,18 @@ import {
   IsoDateTime,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   RuntimeRequestId,
-  TextGenerationError,
   ThreadId,
   TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import {
   type ApprovalExplanationInput,
   type ApprovalExplanationContent,
-  type HookApprovalBypass,
-  type OrchestrationV2RuntimeRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/approvalExplanation";
+import { type HookApprovalBypass } from "@t3tools/contracts/hookApproval";
+import { type OrchestrationV2RuntimeRequest } from "@t3tools/contracts/orchestrationV2";
 import { createModelSelection } from "@t3tools/shared/model";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -25,7 +27,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as Hooks from "../hooks/HookApprovalRegistry.ts";

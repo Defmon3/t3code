@@ -1,10 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  GitCommandError,
-  ProjectId,
-  VcsProcessTimeoutError,
-  type ServerProcessDiagnosticsResult,
-} from "@t3tools/contracts";
+import { GitCommandError } from "@t3tools/contracts/git";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { VcsProcessTimeoutError } from "@t3tools/contracts/vcs";
+import { type ServerProcessDiagnosticsResult } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

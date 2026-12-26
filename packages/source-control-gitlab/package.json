@@ -3,25 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./shared/definition": {
-      "types": "./src/shared/definition.ts",
-      "import": "./src/shared/definition.ts"
-    },
-    "./server/GitLabCli": {
-      "types": "./src/server/GitLabCli.ts",
-      "import": "./src/server/GitLabCli.ts"
-    },
-    "./server/GitLabPullRequestCli": {
-      "types": "./src/server/GitLabPullRequestCli.ts",
-      "import": "./src/server/GitLabPullRequestCli.ts"
-    },
-    "./server/driver": {
-      "types": "./src/server/driver.ts",
-      "import": "./src/server/driver.ts"
-    }
-  },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
+    "./server/GitLabCli": "./src/server/GitLabCli.ts",
+    "./server/GitLabPullRequestCli": "./src/server/GitLabPullRequestCli.ts",
+    "./shared/definition": "./src/shared/definition.ts",
+    "./server/driver": "./src/server/driver.ts"
   },
   "dependencies": {
     "@t3tools/contracts": "workspace:*",

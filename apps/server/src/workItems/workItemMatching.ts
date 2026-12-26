@@ -1,11 +1,10 @@
 import {
   normalizeWorkItemLinkKey,
-  type IssueListEntry,
-  type PullRequestDetail,
-  type PullRequestListEntry,
   type WorkItemMatchResult,
   type WorkItemTaskSourceRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workItem";
+import { type IssueListEntry } from "@t3tools/contracts/issue";
+import { type PullRequestDetail, type PullRequestListEntry } from "@t3tools/contracts/pullRequest";
 import type { WorkItemMatchGenerationResult } from "@t3tools/provider-core/server/textGeneration";
 
 export const issueItem = (entry: IssueListEntry) => ({

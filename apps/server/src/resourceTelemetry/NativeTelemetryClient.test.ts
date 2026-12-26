@@ -1,7 +1,7 @@
 import {
   type ResourceMonitorDiscoveredProcessSample,
   type ResourceMonitorProcessDiscoveryEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceTelemetry";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

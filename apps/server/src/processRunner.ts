@@ -8,11 +8,12 @@ import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
+import type * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { resolveSpawnCommand, runsGitWithoutConsole } from "@t3tools/shared/shell";
 import * as WindowsProcessWorker from "./WindowsProcessWorker.ts";
 import * as NodeBuffer from "node:buffer";
 import {
@@ -33,6 +34,8 @@ export interface ProcessRunInput {
   readonly spawnCwd?: string | undefined;
   readonly timeout?: Duration.Input | undefined;
   readonly forceKillAfterMs?: number | undefined;
+  /** Waiting for the preceding poll counts against this call's timeout. */
+  readonly pollSemaphore?: Semaphore.Semaphore | undefined;
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly stdin?: string | Uint8Array | undefined;
   /** Receives every stdout chunk, including bytes beyond the buffered output limit. */
@@ -265,10 +268,15 @@ function finalizeRunProcess<R>(
   const timed = Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const scope = yield* Scope.make();
+      // Register first so reverse-order cleanup holds the permit until the child exits.
+      const withPollPermit =
+        input.pollSemaphore === undefined
+          ? effect
+          : Effect.andThen(input.pollSemaphore.takeScoped(1), effect);
       const exit = yield* restore(
-        effect.pipe(Scope.provide(scope), Effect.timeoutOption(timeout)),
+        withPollPermit.pipe(Scope.provide(scope), Effect.timeoutOption(timeout)),
       ).pipe(Effect.exit);
-      if (Exit.isSuccess(exit) && Option.isNone(exit.value)) {
+      if (Exit.hasInterrupts(exit) || (Exit.isSuccess(exit) && Option.isNone(exit.value))) {
         // A child in uninterruptible sleep (macOS `U`, Linux `D`) survives SIGKILL and never
         // reports exit, so the release's kill may never finish; stop waiting for it.
         const release = yield* Scope.close(scope, exit).pipe(Effect.forkDetach);
@@ -339,6 +347,7 @@ const runProcessCore = Effect.fn("processRunner.runProcessCore")(function* (
       cause,
     });
 
+  const hostPlatform = yield* HostProcess.Platform;
   const options = {
     ...((input.spawnCwd ?? input.cwd) ? { cwd: input.spawnCwd ?? input.cwd } : {}),
     ...(input.env !== undefined
@@ -359,6 +368,10 @@ const runProcessCore = Effect.fn("processRunner.runProcessCore")(function* (
         : ChildProcess.make(spawnCommand.command, spawnCommand.args, {
             ...options,
             shell: spawnCommand.shell,
+            ...(!spawnCommand.shell &&
+            runsGitWithoutConsole(hostPlatform, spawnCommand.command, spawnCommand.args)
+              ? { detached: true, windowsHide: true }
+              : {}),
           }),
     )
     .pipe(
@@ -392,6 +405,16 @@ const runProcessCore = Effect.fn("processRunner.runProcessCore")(function* (
                 stdinBytes: typeof stdin === "string" ? Buffer.byteLength(stdin) : stdin.byteLength,
                 cause,
               }),
+          ),
+          // A child that exits before reading all of stdin breaks the pipe. Its exit code and
+          // stderr say why, so the write only fails the run when the child cannot report.
+          Effect.catch((error) =>
+            child.exitCode.pipe(
+              Effect.matchEffect({
+                onFailure: () => Effect.fail(error),
+                onSuccess: () => Effect.void,
+              }),
+            ),
           ),
         );
 
@@ -546,6 +569,7 @@ export const make = Effect.fn("ProcessRunner.make")(function* () {
       platform === "win32" &&
         gitWorker !== undefined &&
         input.onStdoutChunk === undefined &&
+        input.onSpawn === undefined &&
         /^(?:git|git\.exe)$/i.test(commandName(input.command))
         ? runGitInWorker(gitWorker, input)
         : runProcessCore(spawner, input),

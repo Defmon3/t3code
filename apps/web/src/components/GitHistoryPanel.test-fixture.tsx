@@ -1,5 +1,5 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   VcsSnapshotExpiredError,
   type GitCommitDetails,
   type GitHistoryCommit,
@@ -7,9 +7,9 @@ import {
   type VcsGetHistoryInput,
   type VcsListCommitFilesResult,
   type VcsHistoryRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
 import * as Cause from "effect/Cause";
-import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, expect, vi } from "vite-plus/test";
 
@@ -22,20 +22,17 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
   };
 });
 
-type PageResult =
-  | { readonly _tag: "Initial"; readonly waiting: true }
-  | { readonly _tag: "Failure"; readonly cause: Cause.Cause<unknown> }
-  | {
-      readonly _tag: "Success";
-      readonly waiting: false;
-      readonly value: VcsGetHistoryResult | VcsListCommitFilesResult;
-    };
+type PageResult = AsyncResult.AsyncResult<VcsGetHistoryResult, unknown>;
 
-type PageAtom = { readonly result: PageResult };
+type SnapshotResult = AsyncResult.AsyncResult<
+  VcsGetHistoryResult | VcsListCommitFilesResult,
+  unknown
+>;
+type PageAtom = { readonly result: SnapshotResult };
 
 const effectQueue = vi.hoisted(() => ({
   cursor: 0,
@@ -178,52 +175,40 @@ vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: { readonly value: ReadonlyArray<PageAtom["result"]> }) => atom.value,
 }));
 
-vi.mock("effect/reactivity", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("effect/reactivity")>();
+vi.mock("effect/reactivity/Atom", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("effect/reactivity/Atom")>();
   return {
     ...actual,
-    AsyncResult: {
-      ...actual.AsyncResult,
-      value: (result: PageAtom["result"]) =>
-        result._tag === "Success" ? Option.some(result.value) : Option.none(),
+    make: (create: (get: (atom: PageAtom) => SnapshotResult) => ReadonlyArray<SnapshotResult>) => {
+      let previous: ReadonlyArray<SnapshotResult> | undefined;
+      const atom = {
+        pipe: () => atom,
+        get value() {
+          const next = create((pageAtom) => pageAtom.result);
+          if (
+            previous !== undefined &&
+            previous.length === next.length &&
+            previous.every((result, index) => {
+              const candidate = next[index]!;
+              return (
+                result.waiting === candidate.waiting &&
+                (result._tag === "Success"
+                  ? candidate._tag === "Success" && result.value === candidate.value
+                  : result._tag === "Failure"
+                    ? candidate._tag === "Failure" && result.cause === candidate.cause
+                    : candidate._tag === "Initial")
+              );
+            })
+          ) {
+            return previous;
+          }
+          previous = next;
+          return next;
+        },
+      };
+      return atom;
     },
-    Atom: {
-      ...actual.Atom,
-      make: (
-        create: (get: (atom: PageAtom) => PageAtom["result"]) => ReadonlyArray<PageAtom["result"]>,
-      ) => {
-        let previous: ReadonlyArray<PageAtom["result"]> | undefined;
-        const atom = {
-          pipe: () => atom,
-          get value() {
-            const next = create((pageAtom) => pageAtom.result);
-            if (
-              previous !== undefined &&
-              previous.length === next.length &&
-              previous.every((result, index) => {
-                const candidate = next[index]!;
-                return (
-                  result._tag === candidate._tag &&
-                  ("waiting" in result ? result.waiting : false) ===
-                    ("waiting" in candidate ? candidate.waiting : false) &&
-                  (result._tag === "Success"
-                    ? candidate._tag === "Success" && result.value === candidate.value
-                    : result._tag === "Failure"
-                      ? candidate._tag === "Failure" && result.cause === candidate.cause
-                      : candidate._tag === "Initial")
-                );
-              })
-            ) {
-              return previous;
-            }
-            previous = next;
-            return next;
-          },
-        };
-        return atom;
-      },
-      withLabel: () => (atom: unknown) => atom,
-    },
+    withLabel: () => (atom: unknown) => atom,
   };
 });
 
@@ -334,12 +319,8 @@ vi.mock("../state/vcs", () => ({
       return {
         get result() {
           return historyState.commitFilesErrorCause === null
-            ? { _tag: "Success" as const, waiting: false as const, value: historyState.commitFiles }
-            : {
-                _tag: "Failure" as const,
-                waiting: false as const,
-                cause: historyState.commitFilesErrorCause,
-              };
+            ? AsyncResult.success(historyState.commitFiles)
+            : AsyncResult.failure(historyState.commitFilesErrorCause);
         },
       };
     },
@@ -379,24 +360,15 @@ function page(
     readonly nextCursor?: string | null;
   },
 ): PageResult {
-  return {
-    _tag: "Success",
-    waiting: false,
-    value: {
-      commits,
-      isRepo: true,
-      hasMore: options?.hasMore ?? false,
-      nextCursor: options?.nextCursor ?? null,
-    },
-  };
+  return AsyncResult.success({
+    commits,
+    isRepo: true,
+    hasMore: options?.hasMore ?? false,
+    nextCursor: options?.nextCursor ?? null,
+  });
 }
 
-const expiredHistoryPage = (): PageResult => ({
-  _tag: "Failure",
-  cause: Cause.fail(
-    Object.assign(new Error("Git browsing snapshot expired."), { _tag: "VcsSnapshotExpiredError" }),
-  ),
-});
+const expiredHistoryPage = (): PageResult => AsyncResult.failure(expiredSnapshotCause());
 
 function expiredSnapshotCause(): Cause.Cause<unknown> {
   return Cause.fail(

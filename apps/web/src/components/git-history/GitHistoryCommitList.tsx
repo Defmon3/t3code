@@ -1,11 +1,11 @@
 import { commitReferenceUrl } from "./commitReferenceUrl";
-import type { RepositoryIdentity } from "@t3tools/contracts";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
-import type { GitHistoryCommit } from "@t3tools/contracts";
+import type { GitHistoryCommit } from "@t3tools/contracts/git";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { CheckIcon, CircleDotIcon, CloudIcon, GitBranchIcon, TagIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import * as Cause from "effect/Cause";
 
 import { namedClipboardTarget, useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -289,9 +289,10 @@ export function CommitRow(props: {
 }) {
   const { commit } = props.row;
   const rowHeight = props.rowHeight ?? GIT_HISTORY_ROW_HEIGHT;
+  const m = useMessages();
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: namedClipboardTarget("commit hash"),
-    onError: reportCommitHashCopyFailure,
+    onError: (error) => reportCommitHashCopyFailure(error, m),
   });
   const pullRequestNumber = pullRequestNumberFromSubject(commit.subject);
   const isMergeCommit = commit.parentHashes.length > 1 || /^Merge\b/i.test(commit.subject);

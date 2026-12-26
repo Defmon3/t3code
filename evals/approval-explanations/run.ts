@@ -1,13 +1,13 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The eval entrypoint uses Node's native CLI argument parser.
 import * as NodeUtil from "node:util";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import { ApprovalExplanationContent } from "@t3tools/contracts";
+import { ApprovalExplanationContent } from "@t3tools/contracts/approvalExplanation";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import * as ApprovalExplanationGenerator from "../../apps/server/src/approvals/ApprovalExplanationGenerator.ts";
@@ -294,12 +294,18 @@ const main = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repoRoot = path.resolve(import.meta.dirname, "../..");
-  const apiKey = yield* Config.String("T3CODE_APPROVAL_EXPLANATION_API_KEY").pipe(
-    Config.withDefault(""),
-  );
-  if (!apiKey.trim())
+  const apiKey = yield* Config.Redacted("T3CODE_APPROVAL_EXPLANATION_API_KEY");
+  if (!Redacted.value(apiKey).trim())
     return yield* Effect.die(new Error("Set T3CODE_APPROVAL_EXPLANATION_API_KEY."));
-  const generation = yield* ApprovalExplanationGenerator.ApprovalExplanationGenerator;
+  const generation = yield* ApprovalExplanationGenerator.ApprovalExplanationGenerator.pipe(
+    Effect.provide(
+      ApprovalExplanationGenerator.layer.pipe(
+        Layer.provide(
+          ServerSettings.layerTest({ approvalExplanationApiKey: Redacted.value(apiKey) }),
+        ),
+      ),
+    ),
+  );
   const baseline = values.baseline
     ? yield* fs.readFileString(values.baseline).pipe(Effect.flatMap(decodeResults))
     : [];
@@ -367,19 +373,4 @@ const main = Effect.gen(function* () {
 });
 
 if (import.meta.main)
-  main.pipe(
-    Effect.provide(
-      Layer.merge(
-        NodeServices.layer,
-        ApprovalExplanationGenerator.layer.pipe(
-          Layer.provide(
-            ServerSettings.layerTest({
-              approvalExplanationApiKey: process.env.T3CODE_APPROVAL_EXPLANATION_API_KEY ?? "",
-            }),
-          ),
-        ),
-      ),
-    ),
-    Effect.scoped,
-    NodeRuntime.runMain,
-  );
+  main.pipe(Effect.provide(NodeServices.layer), Effect.scoped, NodeRuntime.runMain);

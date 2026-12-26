@@ -1,9 +1,7 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  SourceControlProviderKind,
-  type ClientSettings,
-} from "@t3tools/contracts";
-import { EnvironmentId, ProjectId, type PullRequestDetailView } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestDetailView } from "@t3tools/contracts/pullRequest";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -115,7 +113,7 @@ const detail: PullRequestDetailView = {
 
 // The comment filter persists to localStorage, so tests that touch it start and end empty.
 
-const tab = (value = detail, revealUrl?: string) => (
+const tab = (value = detail, revealUrl?: string, activityPending = false) => (
   <PullRequestSummaryTab
     scrollerRef={() => {}}
     revealUrl={revealUrl}
@@ -124,7 +122,7 @@ const tab = (value = detail, revealUrl?: string) => (
     reference={value}
     detail={value}
     observedAt={value.observedAt}
-    activityPending={false}
+    activityPending={activityPending}
     activityError={null}
     onRefresh={() => {}}
   />
@@ -195,24 +193,26 @@ it("ticks a description checkbox placed after an attachment and edits from the t
 
 it("keeps reported issues visible when the host returns an incomplete list", async () => {
   setup();
-  await using screen = await render({
-    ...detail,
-    linkedIssuesTruncated: true,
-    linkedIssues: [
-      {
-        repository: "owner/repo",
-        number: 12,
-        title: "Linked issue",
-        url: "https://github.com/owner/repo/issues/12",
-        state: "open",
-        closesIssue: false,
-      },
-    ],
-  });
+  await using screen = await renderUi(
+    tab({
+      ...detail,
+      linkedIssuesTruncated: true,
+      linkedIssues: [
+        {
+          repository: "owner/repo",
+          number: 12,
+          title: "Linked issue",
+          url: "https://github.com/owner/repo/issues/12",
+          state: "open",
+          closesIssue: false,
+        },
+      ],
+    }),
+  );
   await expect
     .element(screen.getByRole("link", { name: "owner/repo#12 Linked issue" }))
     .toHaveAttribute("href", "https://github.com/owner/repo/issues/12");
-  expect(screen.visibleText()).toContain("The linked issue list may be incomplete.");
+  expect(screen.container.innerText).toContain("The linked issue list may be incomplete.");
 });
 
 it.each([
@@ -222,13 +222,26 @@ it.each([
   "shows the empty linked issue state when incomplete is %s",
   async (truncated, shown, hidden) => {
     setup();
-    await using screen = await render({
-      ...detail,
-      linkedIssues: [],
-      linkedIssuesTruncated: truncated,
-    });
+    await using screen = await renderUi(
+      tab({
+        ...detail,
+        linkedIssues: [],
+        linkedIssuesTruncated: truncated,
+      }),
+    );
 
-    expect(screen.visibleText()).toContain(shown);
-    expect(screen.visibleText()).not.toContain(hidden);
+    expect(screen.container.innerText).toContain(shown);
+    expect(screen.container.innerText).not.toContain(hidden);
   },
 );
+
+it("shows placeholders, not zero reviewers and comments, until activity loads", async () => {
+  setup();
+  await using screen = await renderUi(tab(detail, undefined, true));
+  expect(screen.container.innerText).toContain("Comments (…)");
+  expect(screen.container.innerText).not.toContain("None");
+
+  await screen.rerender(tab(detail));
+  expect(screen.container.innerText).toContain("Comments (0)");
+  expect(screen.container.innerText).toContain("None");
+});

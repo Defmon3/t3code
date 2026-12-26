@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type ScopedThreadRef } from "@t3tools/contracts";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   childApprovalResponseTarget,
   type ChildPendingApproval,
@@ -128,6 +128,7 @@ function ChildApproval({
           </ComposerBanner.Content>
           <ComposerBanner.Actions>
             <ComposerPendingApprovalActions
+              environmentId={entry.threadRef.environmentId}
               requestId={entry.approval.requestId}
               disabled={disabled}
               isResponding={responding}

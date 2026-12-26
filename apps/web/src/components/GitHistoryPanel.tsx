@@ -1,6 +1,6 @@
 import * as Cause from "effect/Cause";
 import { useGT } from "gt-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { toastManager } from "./ui/toast";
 import { useAtomCommand } from "../state/use-atom-command";
 import { requiresDefaultBranchConfirmation } from "./GitActionsControl.logic";
@@ -11,13 +11,14 @@ import {
 } from "./git-history/GitHistorySyncToolbar.logic";
 import type { RefTreeProps } from "./git-history/GitHistoryVisualTypes";
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 import type {
-  EnvironmentId,
   GitCommitChangedFile,
   GitHistoryCommit,
   VcsHistorySyncInput,
   VcsGetHistoryResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
 import { LegendList } from "@legendapp/list/react";
 import {
   HammerIcon,
@@ -104,7 +105,7 @@ interface GitHistoryPanelProps {
   environmentId: EnvironmentId;
   cwd: string;
   active?: boolean;
-  repositoryIdentity?: import("@t3tools/contracts").RepositoryIdentity | null | undefined;
+  repositoryIdentity?: RepositoryIdentity | null | undefined;
   onSolveGitSync?: ((prompt: string) => void) | undefined;
   stateStore?: GitHistoryPanelStore;
   stateScopeKey?: string;

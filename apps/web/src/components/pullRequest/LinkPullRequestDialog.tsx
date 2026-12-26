@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { mayContainStandaloneIssueLink } from "@t3tools/client-runtime/issue-links";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   pullRequestLinkProject,
   resolveLinkPullRequestInput,
@@ -8,18 +9,24 @@ import {
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useRef, useState } from "react";
-import { m } from "~/i18n/messages";
 
-import { useProjects, useServerConfigs, useThreadShell } from "~/state/entities";
+import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
+import { cn } from "~/lib/utils";
+import { useProjects, useServerConfigs } from "~/state/entities";
+import { linkedPullRequestDetailAtom } from "~/state/pullRequests";
+import { environmentThreadShells } from "~/state/threads";
+import { useDebouncedValue } from "~/state/queries";
+import { useEnvironmentQuery } from "~/state/query";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import { useIssueLinking } from "~/hooks/useIssueLinking";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { textDirection } from "~/textDirection";
 import { threadPopoutWindow } from "~/threadPopoutStore";
 import { registerChatOverlay } from "../chat/threadOverlayRetention";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -30,7 +37,10 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
-import { Input } from "../ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { MiddleTruncate } from "../ui/middle-truncate";
+import { resolvePullRequestState } from "./pullRequestPresentation";
+import { PullRequestGlyph } from "./pullRequestIcons";
 
 // Host in chat to survive command palette dismissal.
 const linkPullRequestDialogThreadAtom = Atom.make<ScopedThreadRef | null>(null).pipe(
@@ -54,13 +64,11 @@ export function openLinkPullRequestDialog(threadRef: ScopedThreadRef): void {
 interface LinkPullRequestDialogProps {
   open: boolean;
   threadRef: ScopedThreadRef;
-  projectId: string | null;
   onOpenChange: (open: boolean) => void;
 }
 
 export function LinkPullRequestDialogHost() {
   const threadRef = useAtomValue(linkPullRequestDialogThreadAtom);
-  const thread = useThreadShell(threadRef);
   const linking = usePullRequestLinking(threadRef?.environmentId);
   const view = useOwnerWindow();
   const configs = useServerConfigs();
@@ -73,7 +81,6 @@ export function LinkPullRequestDialogHost() {
     <LinkPullRequestDialog
       open
       threadRef={threadRef}
-      projectId={thread?.projectId ?? null}
       onOpenChange={(open) => {
         if (!open && appAtomRegistry.get(linkPullRequestDialogThreadAtom) === threadRef) {
           appAtomRegistry.set(linkPullRequestDialogThreadAtom, null);
@@ -83,12 +90,65 @@ export function LinkPullRequestDialogHost() {
   );
 }
 
-function LinkPullRequestDialog({
-  open,
-  threadRef,
+interface ResolvedLink {
+  readonly host: string;
+  readonly repository: string;
+  readonly number: number;
+  readonly url: string;
+}
+
+/**
+ * The pull request an input resolves to: its title, author and state once the host answers,
+ * and the bare host/repo #N line while it loads or when this environment can't read it.
+ */
+function LinkPullRequestPreview({
+  environmentId,
   projectId,
-  onOpenChange,
-}: LinkPullRequestDialogProps) {
+  link,
+}: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId | undefined;
+  link: ResolvedLink;
+}) {
+  const messages = useMessages();
+  // Typing a URL resolves a new number per keystroke; only ask the host once it settles.
+  const settledUrl = useDebouncedValue(link.url, 300);
+  const target = usePullRequestPreviewTarget(environmentId, settledUrl, projectId);
+  const preview = useEnvironmentQuery(
+    target !== null && settledUrl === link.url ? linkedPullRequestDetailAtom(target) : null,
+  ).data;
+  const identity = (
+    <p className="flex min-w-0 items-baseline gap-1 text-muted-foreground text-xs">
+      <MiddleTruncate value={`${link.host}/${link.repository}`} />
+      <span className="shrink-0 tabular-nums">#{link.number}</span>
+    </p>
+  );
+  if (preview === null) return identity;
+  const state = resolvePullRequestState(
+    { state: preview.state, isDraft: preview.isDraft ?? false },
+    messages,
+  );
+  const author = preview.author?.login ?? "ghost";
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 rounded-lg border px-3 py-2.5">
+      <state.Icon aria-hidden className={cn("size-4 shrink-0", state.toneClassName)} />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="truncate text-foreground text-sm" dir={textDirection(preview.title)}>
+          {preview.title}
+        </p>
+        {identity}
+        <p className="truncate text-muted-foreground text-xs">
+          <T>
+            <Var>{author}</Var> wants to merge into <Var>{preview.baseBranch}</Var>
+          </T>
+        </p>
+      </div>
+      <span className="shrink-0 text-muted-foreground text-xs">{state.label}</span>
+    </div>
+  );
+}
+
+function LinkPullRequestDialog({ open, threadRef, onOpenChange }: LinkPullRequestDialogProps) {
   const gt = useGT();
   const resolveMessage = useMessages();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -96,12 +156,13 @@ function LinkPullRequestDialog({
   const [reference, setReference] = useState("");
   const [dirty, setDirty] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const projectId =
+    useAtomValue(environmentThreadShells.threadWorkspaceAtom(threadRef))?.projectId ?? null;
   const projects = useProjects();
-  const ownProject = pullRequestLinkProject(
-    projects.find(
-      (project) => project.environmentId === threadRef.environmentId && project.id === projectId,
-    )?.repositoryIdentity,
+  const project = projects.find(
+    (project) => project.environmentId === threadRef.environmentId && project.id === projectId,
   );
+  const ownProject = pullRequestLinkProject(project?.repositoryIdentity);
   const linking = usePullRequestLinking(threadRef.environmentId);
   const issueLinking = useIssueLinking(
     threadRef.environmentId,
@@ -147,7 +208,10 @@ function LinkPullRequestDialog({
     setPending(false);
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      setSubmitError(thrownErrorMessage(error, m) ?? m(msg("Could not link the pull request.")));
+      setSubmitError(
+        thrownErrorMessage(error, resolveMessage) ??
+          resolveMessage(msg("Could not link the pull request.")),
+      );
       return;
     }
     onOpenChange(false);
@@ -166,7 +230,7 @@ function LinkPullRequestDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
-      <DialogPopup className="max-w-xl" initialFocus={inputRef}>
+      <DialogPopup className="max-w-110" initialFocus={inputRef}>
         <DialogHeader>
           <DialogTitle>
             <T>Link issue or pull request</T>
@@ -179,33 +243,41 @@ function LinkPullRequestDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <Input
-            ref={inputRef}
-            placeholder={gt`Issue or pull request URL`}
-            value={reference}
-            readOnly={pending}
-            onChange={(event) => {
-              setDirty(true);
-              setReference(event.target.value);
-              setSubmitError(null);
-            }}
-            onKeyDown={(event) => {
-              if (
-                event.key !== "Enter" ||
-                event.repeat ||
-                event.nativeEvent.isComposing ||
-                event.keyCode === 229
-              ) {
-                return;
-              }
-              event.preventDefault();
-              void submit();
-            }}
-          />
+          <InputGroup>
+            <InputGroupAddon>
+              <PullRequestGlyph.link aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={inputRef}
+              font="mono"
+              placeholder={gt`Issue or pull request URL`}
+              value={reference}
+              readOnly={pending}
+              onChange={(event) => {
+                setDirty(true);
+                setReference(event.target.value);
+                setSubmitError(null);
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Enter" ||
+                  event.repeat ||
+                  event.nativeEvent.isComposing ||
+                  event.keyCode === 229
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                void submit();
+              }}
+            />
+          </InputGroup>
           {resolved !== null && "link" in resolved ? (
-            <p className="truncate text-muted-foreground text-xs">
-              {resolved.link.host}/{resolved.link.repository} #{resolved.link.number}
-            </p>
+            <LinkPullRequestPreview
+              environmentId={threadRef.environmentId}
+              projectId={project?.id}
+              link={resolved.link}
+            />
           ) : null}
           {(validation ?? submitError) ? (
             <p className="text-destructive text-xs">{validation ?? submitError}</p>

@@ -12,7 +12,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import type * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { launchOrReuseRemoteServer, type RemoteT3RunnerOptions } from "./tunnel.ts";
 
 export const windowsHost = HostProcess.Platform.defaultValue() === "win32";
@@ -78,9 +79,9 @@ export const captureLauncherFor = Effect.fn("test.captureLauncher")(function* (
 
 export const captureLauncher = captureLauncherFor({ nodeScriptPath: "/fake/server.ts" });
 
-function holdLock(path: string) {
+function holdLock(path: string, held = true) {
   const db = new NodeSqlite.DatabaseSync(path);
-  db.exec("BEGIN EXCLUSIVE;");
+  if (held) db.exec("BEGIN EXCLUSIVE;");
   return { [Symbol.dispose]: () => db.close() };
 }
 
@@ -104,6 +105,8 @@ export function runLauncher(
     readonly psWithoutPid?: boolean;
     // A boot service between two servers holds the home with no runtime record yet.
     readonly serviceServing?: boolean;
+    // A server holds the home; `machine` is the claim file it left or still holds.
+    readonly serverOwner?: { readonly machine: string; readonly held: boolean };
     readonly allowFailure?: boolean;
     // The desktop publishes runtime and removes the marker right after the first runtime read.
     readonly publishAfterFirstRuntimeRead?: boolean;
@@ -226,6 +229,18 @@ PATH=/usr/bin:/bin exec ps "$@"`,
       const version = NodePath.join(home, ".t3/runtime/versions/1.2.3");
       NodeFS.mkdirSync(version, { recursive: true });
       NodeFS.writeFileSync(NodePath.join(version, ".install-complete"), "1.2.3");
+      if (options.serverOwner) {
+        NodeFS.writeFileSync(
+          NodePath.join(home, "helper.ts"),
+          `
+import * as Effect from "effect/Effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Command from "effect/cli/Command";
+import { sshHelperCommand } from ${JSON.stringify(NodePath.join(root, "apps/server/src/cli/sshHelper.ts"))};
+await Effect.runPromise(Command.runWith(sshHelperCommand, { version: "1.2.3" })(process.argv.slice(2)).pipe(Effect.provide(NodeServices.layer)));
+`,
+        );
+      }
       NodeFS.writeFileSync(
         NodePath.join(home, "archive-marker.cjs"),
         `
@@ -249,7 +264,8 @@ case "$2" in
     read -r NOW < "$HOME/clock"
     printf 'marker %s\\n' "$NOW" >> "$HOME/events"
     exec "$TEST_REAL_NODE" --require "$HOME/clock.cjs" "$HOME/archive-marker.cjs" "$3" ;;
-  home-owned) [ "$TEST_SERVICE_SERVING" = 1 ] ;;
+  home-owned) [ "$TEST_SERVICE_SERVING" = 1 ] || [ -e "$3/userdata/server-owner.sqlite" ] ;;
+  owner-elsewhere) exec "$TEST_REAL_NODE" "$HOME/helper.ts" "$2" "$3" ;;
   runtime-port | pick-port | wait-ready) exec "$HOME/bin/test-node" - "$3" ;;
   *) exit 1 ;;
 esac
@@ -259,6 +275,15 @@ esac
     }
     using _serving = options.serviceServing
       ? holdLock(NodePath.join(runtime, "service-serving.lock"))
+      : undefined;
+    const userdata = NodePath.join(home, ".t3/userdata");
+    const machines = NodePath.join(userdata, "server-owner-machines");
+    if (options.serverOwner) NodeFS.mkdirSync(machines, { recursive: true });
+    using _owner = options.serverOwner
+      ? holdLock(NodePath.join(userdata, "server-owner.sqlite"))
+      : undefined;
+    using _machine = options.serverOwner
+      ? holdLock(NodePath.join(machines, options.serverOwner.machine), options.serverOwner.held)
       : undefined;
     // why: Git Bash prepends system tools to the inherited PATH during startup.
     const result = NodeChildProcess.spawnSync(fixtureShell, ["-s", "--", stateKey], {

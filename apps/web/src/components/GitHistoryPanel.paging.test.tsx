@@ -1,3 +1,4 @@
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import { visitElements } from "../test/reactElementTree";
@@ -47,7 +48,7 @@ describe("GitHistoryPanel paging", () => {
     );
     if (refresh === null) throw new Error("Git history refresh is missing.");
     (refresh.props.onClick as () => void)();
-    historyState.pages.set(undefined, { _tag: "Initial", waiting: true });
+    historyState.pages.set(undefined, AsyncResult.initial(true));
 
     const pending = renderPanel();
 

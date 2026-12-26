@@ -1,8 +1,7 @@
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, type M } from "gt-react";
 
-export function reportCommitHashCopyFailure(error: Error): void {
+export function reportCommitHashCopyFailure(error: Error, m: M): void {
   toastManager.add(
     stackedThreadToast({
       type: "error",

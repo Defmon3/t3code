@@ -4,7 +4,6 @@ import {
   type ComposerThreadTarget,
 } from "~/composerDraftStore";
 import { reviewCommentContextId } from "~/lib/composerContextRecords";
-import { removeInlineContextReference } from "~/lib/composerContextReferences";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 /**
@@ -91,3 +90,4 @@ export function writeHandoffToComposer(
   lastHandoffPromptByDraft.set(key, task.prompt);
   store.setReviewComments(target, handoffReviewComments(existing, task.reviewComments ?? []));
 }
+import { removeInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";

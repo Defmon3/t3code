@@ -1,4 +1,5 @@
-import { RuntimeRequestId, type ProviderApprovalOption } from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderApprovalOption } from "@t3tools/contracts/providerPolicy";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -27,6 +28,7 @@ type ActionsProps = Partial<ComponentProps<typeof ComposerPendingApprovalActions
 function actions(props: ActionsProps) {
   return (
     <ComposerPendingApprovalActions
+      environmentId={EnvironmentId.make("approval-environment")}
       requestId={requestId}
       canRespond
       isResponding={false}

@@ -1,14 +1,19 @@
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderApprovalOption } from "@t3tools/contracts/providerPolicy";
+import {
+  PROJECT_APPROVAL_LABEL,
+  type ApprovalResponder,
+} from "@t3tools/client-runtime/state/thread-requests";
+import { msg, T, useGT, useMessages } from "gt-react";
+import { memo, useId, useState } from "react";
+import { ChevronDownIcon, EllipsisIcon, TriangleAlertIcon } from "lucide-react";
 import { hookApprovalDurations } from "@t3tools/client-runtime/state/hook-approvals";
-import type { ApprovalResponder } from "@t3tools/client-runtime/state/thread-requests";
 import {
   approvalRejectionReason,
   type ApprovalExplanationView,
   type ApprovalRejectionDraft,
 } from "@t3tools/client-runtime/state/approval-explanations";
-import { memo, useId, useState } from "react";
-import { ChevronDownIcon, EllipsisIcon, TriangleAlertIcon } from "lucide-react";
-import { type ProviderApprovalOption, type RuntimeRequestId } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -20,8 +25,10 @@ import {
 } from "../../hooks/useSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { Unresolved } from "~/i18n/messages";
+import { useEnvironmentScope } from "../../state/session";
 
 interface ComposerPendingApprovalActionsProps {
+  environmentId: EnvironmentId;
   requestId: RuntimeRequestId;
   isResponding: boolean;
   canRespond: boolean;
@@ -55,6 +62,7 @@ const DEFAULT_APPROVAL_OPTIONS = [
 ] satisfies ReadonlyArray<Unresolved<ProviderApprovalOption>>;
 
 export const ComposerPendingApprovalActions = memo(function ComposerPendingApprovalActions({
+  environmentId,
   requestId,
   isResponding,
   canRespond,
@@ -75,17 +83,22 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   const reasonId = useId();
   const gt = useGT();
   const m = useMessages();
+  const canRememberApproval = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   // Provider options carry server-authored labels; only the built-in defaults are translated.
   const options: ReadonlyArray<ProviderApprovalOption> =
     providerOptions ??
     DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
   const primaryOptions = options.filter(
     (option) =>
-      option.decision === "decline" ||
-      option.decision === "acceptForSession" ||
-      option.decision === "accept",
+      option.scope !== "project" &&
+      (option.decision === "decline" ||
+        option.decision === "acceptForSession" ||
+        option.decision === "accept"),
   );
-  const moreOptions = options.filter((option) => !primaryOptions.includes(option));
+  const moreOptions = options.filter(
+    (option) =>
+      !primaryOptions.includes(option) && (option.scope !== "project" || canRememberApproval),
+  );
   const responseDisabled = disabled || isResponding || !canRespond;
   const canRejectWithReason =
     supportsFeedback && options.some((option) => option.decision === "decline");
@@ -280,7 +293,9 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
                   }}
                 >
                   {option.warning ? <TriangleAlertIcon className="size-3 text-warning" /> : null}
-                  <span className="min-w-0 whitespace-normal wrap-break-word">{option.label}</span>
+                  <span className="min-w-0 whitespace-normal wrap-break-word">
+                    {option.scope === "project" ? m(PROJECT_APPROVAL_LABEL) : option.label}
+                  </span>
                 </MenuItem>
               );
               return option.warning ? (

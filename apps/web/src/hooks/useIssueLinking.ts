@@ -1,6 +1,7 @@
 import { resolveIssueLinkTarget } from "@t3tools/client-runtime/issue-links";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { threadIssueKeysEqual, type ScopedThreadRef } from "@t3tools/contracts";
+import { threadIssueKeysEqual } from "@t3tools/contracts/issue";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 
 import { readThreadShell, useProjects, useServerConfigs } from "~/state/entities";
@@ -10,7 +11,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 export function useIssueLinking(
   environmentId: EnvironmentId | undefined,

@@ -1,4 +1,4 @@
-import type { IssueLink } from "@t3tools/contracts";
+import type { IssueLink } from "@t3tools/contracts/pullRequest";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
 /**

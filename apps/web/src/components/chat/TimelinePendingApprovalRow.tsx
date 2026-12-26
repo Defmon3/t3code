@@ -8,7 +8,7 @@ import {
   approvalExplanationTarget,
   approvalExplanationView,
 } from "@t3tools/client-runtime/state/approval-explanations";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
@@ -112,6 +112,7 @@ function TimelineCommandApprovalRow({
                     ·
                   </span>
                   <ComposerPendingApprovalActions
+                    environmentId={threadRef.environmentId}
                     requestId={approval.requestId}
                     disabled={!context.canOperateThread}
                     isResponding={context.respondingRequestIds.includes(approval.requestId)}
@@ -148,7 +149,8 @@ function TimelineBasicApprovalRow({
   readonly approval: PendingApproval;
   readonly context: TimelineRowSharedState;
 }) {
-  const { respondingRequestIds, canOperateThread, onRespondToApproval } = context;
+  const { respondingRequestIds, canOperateThread, onRespondToApproval, activeThreadEnvironmentId } =
+    context;
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
@@ -217,6 +219,7 @@ function TimelineBasicApprovalRow({
         onRespondToApproval ? (
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <ComposerPendingApprovalActions
+              environmentId={activeThreadEnvironmentId}
               requestId={approval.requestId}
               disabled={!canOperateThread}
               isResponding={respondingRequestIds.includes(approval.requestId)}
@@ -227,7 +230,7 @@ function TimelineBasicApprovalRow({
           </div>
         ) : null
       ) : (
-        <p className="text-warning">
+        <p className="text-warning-foreground">
           <T>Provider process is gone. Interrupt or restart the run to respond.</T>
         </p>
       )}

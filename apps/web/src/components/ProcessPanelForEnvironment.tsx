@@ -1,8 +1,10 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { useAtomValue } from "@effect/atom-react";
 import { T } from "gt-react";
 
 import { useEnvironment } from "~/state/environments";
-import { useProjects, useThreadShells } from "~/state/entities";
+import { useProjects } from "~/state/entities";
+import { environmentThreadShells } from "~/state/threads";
 import { ProcessPanel } from "./ProcessPanel";
 
 export function ProcessPanelForEnvironment({
@@ -18,7 +20,7 @@ export function ProcessPanelForEnvironment({
 function ActiveProcessPanel({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const environment = useEnvironment(environmentId);
   const allProjects = useProjects();
-  const allThreads = useThreadShells();
+  const allThreads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const projects = allProjects.filter((project) => project.environmentId === environmentId);
   const threads = allThreads.filter((thread) => thread.environmentId === environmentId);
   if (!environment) {

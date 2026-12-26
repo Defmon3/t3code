@@ -1,4 +1,4 @@
-import type { GitHistoryCommit } from "@t3tools/contracts";
+import type { GitHistoryCommit } from "@t3tools/contracts/git";
 
 import type { GitHistoryGraphRow } from "../../lib/gitHistoryGraph";
 import type { GitRefTreeNode } from "../../lib/gitRefTree";

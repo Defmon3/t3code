@@ -1,4 +1,5 @@
-import { ApprovalExplanationContent, TextGenerationError } from "@t3tools/contracts";
+import { ApprovalExplanationContent } from "@t3tools/contracts/approvalExplanation";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { buildApprovalExplanationPrompt } from "@t3tools/provider-core/server/textGenerationPrompts";
 import { toJsonSchemaObject } from "@t3tools/provider-core/server/textGenerationUtils";
 import * as Context from "effect/Context";

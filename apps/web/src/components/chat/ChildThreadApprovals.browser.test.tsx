@@ -4,14 +4,11 @@ import {
   type ChildThreadApproval,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { approvalExplanationTarget } from "@t3tools/client-runtime/state/approval-explanations";
-import {
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import * as Cause from "effect/Cause";
-import { AsyncResult, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -89,7 +86,7 @@ it.each(["command", "permission"] as const)(
     using _registry = { [Symbol.dispose]: () => registry.dispose() };
     await using screen = await render(
       <RegistryContext value={registry}>
-        <ChildThreadApprovals threadRef={parent} />
+        <ChildThreadApprovals threadRef={parent} onOpenThread={() => {}} />
       </RegistryContext>,
     );
     await screen.getByRole("button", { name: "Approve", exact: true }).click();
@@ -104,7 +101,7 @@ it("keeps a child request out of the parent when its custom approval already own
   using _registry = { [Symbol.dispose]: () => registry.dispose() };
   await using screen = await render(
     <RegistryContext value={registry}>
-      <ChildThreadApprovals threadRef={parent} />
+      <ChildThreadApprovals threadRef={parent} onOpenThread={() => {}} />
     </RegistryContext>,
   );
   await expect

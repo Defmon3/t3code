@@ -1,5 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId, HookApprovalRequestId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { HookApprovalRequestId } from "@t3tools/contracts/hookApproval";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -9,18 +10,15 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
-import { AtomRegistry } from "effect/reactivity";
-import { getTranslationsSnapshot, GTProvider } from "gt-react";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { GTProvider } from "gt-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import type { ScopedHookApprovalRequest } from "@t3tools/client-runtime/state/hook-approvals";
 
 import { act } from "../../test/act";
-import { initializeI18n } from "../i18n/initializeI18n";
 import { pendingHookApprovalRequestsAtom } from "../state/hookApprovals";
 import { HookApprovalNotice } from "./HookApprovalNotice";
-
-initializeI18n();
 
 function approval(threadId: string): ScopedHookApprovalRequest {
   return {
@@ -61,9 +59,8 @@ async function renderNotice(approvals: ReadonlyArray<ScopedHookApprovalRequest>)
     disableGlobalCatchBoundary: true,
   });
   await router.load();
-  const translations = await getTranslationsSnapshot("en");
   const markup = renderToStaticMarkup(
-    <GTProvider locale="en" translations={translations}>
+    <GTProvider>
       <RegistryContext.Provider value={registry}>
         <RouterProvider router={router} />
       </RegistryContext.Provider>

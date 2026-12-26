@@ -1,4 +1,5 @@
-import { RESOURCE_MONITOR_DISCOVERY_MAX_ROOTS, type ProjectId } from "@t3tools/contracts";
+import { RESOURCE_MONITOR_DISCOVERY_MAX_ROOTS } from "@t3tools/contracts/resourceTelemetry";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 

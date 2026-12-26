@@ -1,12 +1,8 @@
 import { resolveIssueLinkTarget } from "@t3tools/client-runtime/issue-links";
 import { resolveLinkPullRequestInput } from "@t3tools/client-runtime/pull-request-link-input";
-import {
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  SourceControlProviderKind,
-  type IssueTrackerConnectionList,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { IssueTrackerKind, type IssueTrackerConnectionList } from "@t3tools/contracts/issue";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { expect, it } from "vite-plus/test";
 

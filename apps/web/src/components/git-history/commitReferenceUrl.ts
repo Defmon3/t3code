@@ -1,4 +1,4 @@
-import type { RepositoryIdentity } from "@t3tools/contracts";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 
 export function commitReferenceUrl(
   repository: RepositoryIdentity | null | undefined,

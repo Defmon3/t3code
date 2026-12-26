@@ -1,4 +1,7 @@
-import type { ProjectSkillShortcutColors, ProjectSkillShortcutColor } from "@t3tools/contracts";
+import type {
+  ProjectSkillShortcutColors,
+  ProjectSkillShortcutColor,
+} from "@t3tools/contracts/project";
 
 export type ProjectSkillShortcutSnapshot = {
   shortcuts: string[];

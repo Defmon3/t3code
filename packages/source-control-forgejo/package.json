@@ -3,26 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./shared/definition": {
-      "types": "./src/shared/definition.ts",
-      "import": "./src/shared/definition.ts"
-    },
-    "./server/ForgejoCli": {
-      "types": "./src/server/ForgejoCli.ts",
-      "import": "./src/server/ForgejoCli.ts"
-    },
-    "./server/ForgejoPullRequestProvider": {
-      "types": "./src/server/ForgejoPullRequestProvider.ts",
-      "import": "./src/server/ForgejoPullRequestProvider.ts"
-    },
-    "./server/ForgejoSourceControlProvider": {
-      "types": "./src/server/ForgejoSourceControlProvider.ts",
-      "import": "./src/server/ForgejoSourceControlProvider.ts"
-    },
-    "./server/driver": {
-      "types": "./src/server/driver.ts",
-      "import": "./src/server/driver.ts"
-    }
+    "./server/ForgejoCli": "./src/server/ForgejoCli.ts",
+    "./server/ForgejoPullRequestProvider": "./src/server/ForgejoPullRequestProvider.ts",
+    "./server/ForgejoSourceControlProvider": "./src/server/ForgejoSourceControlProvider.ts",
+    "./shared/definition": "./src/shared/definition.ts",
+    "./server/driver": "./src/server/driver.ts"
   },
   "scripts": {
     "test": "vp test run --config ../../vite.config.ts --dir ."

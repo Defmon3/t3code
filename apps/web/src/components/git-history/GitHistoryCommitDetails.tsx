@@ -1,5 +1,5 @@
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
-import type { GitCommitChangedFile, GitCommitDetails } from "@t3tools/contracts";
+import type { GitCommitChangedFile, GitCommitDetails } from "@t3tools/contracts/git";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { LegendList } from "@legendapp/list/react";
 import { CheckIcon, FileDiffIcon, RefreshCwIcon } from "lucide-react";
@@ -112,9 +112,10 @@ export function CommitDetailsPane(props: {
   onShowDiff: (hash: string, filePath?: string) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: namedClipboardTarget("commit hash"),
-    onError: reportCommitHashCopyFailure,
+    onError: (error) => reportCommitHashCopyFailure(error, m),
   });
   if (!props.hasSelection)
     return (

@@ -3,7 +3,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
@@ -71,16 +72,13 @@ function classify(answer: {
   const { status, headers, body } = answer;
   const meta = { status, headers };
   const errors = Option.getOrUndefined(decodeGraphQlErrors(body))?.errors;
-  if (
-    GitHubRequestPolicy.isRateLimited({
-      status,
-      headers,
-      body,
-      ...(errors === undefined ? {} : { graphqlErrors: errors }),
-    })
-  ) {
-    return { _tag: "RateLimited", ...meta };
-  }
+  const rateLimit = GitHubRequestPolicy.rateLimitTag({
+    status,
+    headers,
+    body,
+    ...(errors === undefined ? {} : { graphqlErrors: errors }),
+  });
+  if (rateLimit !== undefined) return { _tag: rateLimit, ...meta };
   if (status === 401) return { _tag: "Unauthorized", ...meta };
   if (status === 404 || errors?.every((error) => error.type === "NOT_FOUND") === true) {
     return { _tag: "NotFound", ...meta };

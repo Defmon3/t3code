@@ -1,13 +1,10 @@
-import type { GitCommitChangedFile } from "@t3tools/contracts";
+import type { GitCommitChangedFile } from "@t3tools/contracts/git";
 import { FileDiff, Virtualizer } from "@pierre/diffs/react";
 import { FileDiffIcon, RefreshCwIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
 
-import {
-  DIFF_SURFACE_THEME_UNSAFE_CSS,
-  resolveDiffThemeName,
-  resolveFileDiffPath,
-} from "../../lib/diffRendering";
+import diffThemeCss from "../../lib/diffTheme.css?inline";
+import { resolveDiffThemeName, resolveFileDiffPath } from "../../lib/diffRendering";
 import { useTheme } from "../../hooks/useTheme";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -46,7 +43,7 @@ export function CommitDiffView(props: {
                 overflow: "scroll",
                 theme: resolveDiffThemeName(resolvedTheme),
                 themeType: resolvedTheme,
-                unsafeCSS: DIFF_SURFACE_THEME_UNSAFE_CSS,
+                unsafeCSS: diffThemeCss,
               }}
             />
             {fileDiff.hunks.length === 0 ? (

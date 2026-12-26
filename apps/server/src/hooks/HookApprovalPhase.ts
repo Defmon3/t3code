@@ -1,9 +1,5 @@
-import {
-  CommandId,
-  EventId,
-  RuntimeRequestId,
-  type OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
+import { CommandId, EventId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

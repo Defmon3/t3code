@@ -1,4 +1,4 @@
-import { threadIssueKeyOf, type IssueListEntry } from "@t3tools/contracts";
+import { threadIssueKeyOf, type IssueListEntry } from "@t3tools/contracts/issue";
 
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
 

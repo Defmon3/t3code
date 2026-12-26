@@ -1,4 +1,4 @@
-import { IssueTrackerKind, type IssueListEntry } from "@t3tools/contracts";
+import { IssueTrackerKind, type IssueListEntry } from "@t3tools/contracts/issue";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

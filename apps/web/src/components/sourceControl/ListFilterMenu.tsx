@@ -1,5 +1,5 @@
 import { T } from "gt-react";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FolderGit2Icon, LayersIcon, ListFilterIcon, SearchIcon } from "lucide-react";
 import type { ElementType, ReactNode } from "react";
 

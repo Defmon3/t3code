@@ -1,4 +1,4 @@
-import type { VcsHistoryRef } from "@t3tools/contracts";
+import type { VcsHistoryRef } from "@t3tools/contracts/git";
 
 export type GitRefTreeNode =
   | {

@@ -3,7 +3,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse, type HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
@@ -103,6 +105,35 @@ describe("GitHubApi.graphql", () => {
       );
 
       expect(error._tag).toBe(tag);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("pauses REST reads after a GraphQL secondary rate limit", () => {
+    const { layer, requests } = harness(() =>
+      json(
+        { errors: [{ message: "You have exceeded a secondary rate limit." }] },
+        {
+          status: 429,
+          headers: {
+            "retry-after": "60",
+            "x-ratelimit-resource": "graphql",
+            "x-ratelimit-limit": "5000",
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": String(RESET_SECONDS),
+          },
+        },
+      ),
+    );
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      const api = yield* GitHubApi.GitHubApi;
+      const host = "github.com";
+      const graphQl = yield* Effect.flip(api.graphql({ host, operation: "viewer", query: QUERY }));
+      const rest = yield* Effect.flip(api.rest({ host, operation: "viewer", path: "user" }));
+
+      expect(graphQl._tag).toBe("GitHubApiRateLimitError");
+      expect(rest._tag).toBe("SourceControlRateLimitPausedError");
+      expect(requests).toHaveLength(1);
     }).pipe(Effect.provide(layer));
   });
 

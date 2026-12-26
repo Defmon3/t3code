@@ -5,13 +5,9 @@ import {
 } from "@t3tools/client-runtime/issue-list";
 import { issueEntryKey } from "@t3tools/client-runtime/state/issues";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type IssueListInput,
-  IssueTrackerKind,
-  ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type IssueListInput, IssueTrackerKind } from "@t3tools/contracts/issue";
+import type { RepositoryIdentity, ScopedThreadRef } from "@t3tools/contracts/environment";
 import { Activity, lazy, Suspense, useRef, useState, type KeyboardEvent } from "react";
 
 import type { IssueSelection, RepositoryView } from "~/rightPanelStore";
@@ -39,7 +35,7 @@ interface RepositoryPanelProps {
   readonly selectedIssue: IssueSelection | null;
   readonly view: RepositoryView;
   readonly active: boolean;
-  readonly repositoryIdentity?: import("@t3tools/contracts").RepositoryIdentity | null | undefined;
+  readonly repositoryIdentity?: RepositoryIdentity | null | undefined;
   readonly onSolveGitSync?: ((prompt: string) => void) | undefined;
   readonly gitHistoryAvailable: boolean;
   readonly gitHistoryPanelStore: GitHistoryPanelStore;

@@ -1,9 +1,9 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import type { ProjectIconOverride } from "@t3tools/contracts";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
 import { formatTestCommand, isTestCommand } from "@t3tools/shared/testCommand";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 export { formatTestCommand, isTestCommand };
 export type { TestCommandDisplay } from "@t3tools/shared/testCommand";
@@ -68,7 +68,7 @@ export function processPanelStatus(
     readonly hasDataError: boolean;
     readonly hasStaleData: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly label: string;
   readonly tone: "live" | "muted" | "warning" | "error";
@@ -102,7 +102,7 @@ export function processPanelNotice(
     readonly diagnosticsWarnings?: readonly string[] | undefined;
     readonly hasStaleData: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly message: string; readonly tone: "warning" | "error" } | null {
   if (input.hasStaleData && input.diagnosticsError) {
     return {

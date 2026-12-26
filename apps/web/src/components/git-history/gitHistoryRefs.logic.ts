@@ -1,4 +1,5 @@
-import type { EnvironmentId, VcsHistoryRef, VcsListHistoryRefsResult } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { VcsHistoryRef, VcsListHistoryRefsResult } from "@t3tools/contracts/git";
 import type { GitHistoryRevisionState } from "./GitHistoryPanelState";
 
 export function gitHistoryFavoriteStorageKey(

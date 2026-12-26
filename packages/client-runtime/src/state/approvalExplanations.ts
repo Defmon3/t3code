@@ -1,14 +1,15 @@
 import {
-  WS_METHODS,
   ApprovalExplanationInput,
   type ApprovalExplanationResult,
-  EnvironmentId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { mFallback, msg, type M } from "gt-i18n";
+} from "@t3tools/contracts/approvalExplanation";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { mSource, msg, type M } from "gt-i18n";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createEnvironmentRpcCommand } from "./runtime.ts";
 import type { ThreadPendingApproval } from "./threadRequests.ts";
@@ -90,7 +91,7 @@ const permissionBlockedMessage = msg`This connection cannot request AI explanati
 
 export function approvalExplanationView(
   result: AsyncResult.AsyncResult<ApprovalExplanationResult, unknown>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ApprovalExplanationView {
   if (AsyncResult.isInitial(result))
     return { status: "loading", message: resolve(msg`Preparing AI explanation…`) };
@@ -107,7 +108,7 @@ export function approvalExplanationView(
     return {
       status: "error",
       message:
-        value.message === mFallback(permissionBlockedMessage)
+        value.message === mSource(permissionBlockedMessage)
           ? resolve(permissionBlockedMessage)
           : resolve(value.message),
     };
@@ -139,7 +140,7 @@ export function createApprovalExplanationAtoms<R, E>(
       if (!get(explain.permissionAtom(target.environmentId, target.input))) {
         return Effect.succeed<ApprovalExplanationResult>({
           status: "error",
-          message: mFallback(permissionBlockedMessage),
+          message: mSource(permissionBlockedMessage),
         });
       }
       return explain.run(get.registry, {

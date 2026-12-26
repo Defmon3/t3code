@@ -1,4 +1,4 @@
-import type { VcsHistoryRef } from "@t3tools/contracts";
+import type { VcsHistoryRef } from "@t3tools/contracts/git";
 import { LegendList } from "@legendapp/list/react";
 import {
   ArrowDownIcon,

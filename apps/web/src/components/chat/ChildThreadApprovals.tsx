@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
@@ -18,11 +20,18 @@ import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads
 import { childApprovals } from "../../state/childApprovals";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ApprovalText } from "./ApprovalText";
+import { InlineButton } from "../ui/button";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { ComposerCommandApproval } from "./ComposerCommandApproval";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 
-function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
+function ChildApproval({
+  entry,
+  onOpenThread,
+}: {
+  entry: ChildThreadApproval;
+  onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
+}) {
   const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const gt = useGT();
@@ -52,6 +61,11 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
     setResponding(false);
     return result;
   };
+  const childLink = (
+    <InlineButton onClick={() => onOpenThread(entry.thread.threadId, entry.thread.environmentId)}>
+      {entry.title}
+    </InlineButton>
+  );
   return (
     <section
       aria-label={gt`Approval from ${{ title: entry.title }}`}
@@ -59,7 +73,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
     >
       <p className="mb-2 font-medium">
         <T>
-          Approval needed from <Var>{entry.title}</Var>
+          Approval needed from <Var>{childLink}</Var>
         </T>
       </p>
       {approval.requestKind === "command" ? (
@@ -97,6 +111,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           ) : null}
           <div className="mt-2 flex flex-wrap gap-2">
             <ComposerPendingApprovalActions
+              environmentId={entry.thread.environmentId}
               requestId={approval.requestId}
               isResponding={responding}
               canRespond={approval.responseCapability === "live"}
@@ -117,11 +132,25 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   );
 }
 
-export function ChildThreadApprovals({ threadRef }: { threadRef: ScopedThreadRef | null }) {
-  return threadRef === null ? null : <ChildThreadApprovalList threadRef={threadRef} />;
+export function ChildThreadApprovals({
+  threadRef,
+  onOpenThread,
+}: {
+  threadRef: ScopedThreadRef | null;
+  onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
+}) {
+  return threadRef === null ? null : (
+    <ChildThreadApprovalList threadRef={threadRef} onOpenThread={onOpenThread} />
+  );
 }
 
-function ChildThreadApprovalList({ threadRef }: { threadRef: ScopedThreadRef }) {
+function ChildThreadApprovalList({
+  threadRef,
+  onOpenThread,
+}: {
+  threadRef: ScopedThreadRef;
+  onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
+}) {
   const approvals = useAtomValue(childThreadApprovalsAtom(threadRef));
   const customApprovals = useAtomValue(childApprovals.pending(threadRef));
   const unhandledApprovals = unhandledChildThreadApprovals(
@@ -139,6 +168,7 @@ function ChildThreadApprovalList({ threadRef }: { threadRef: ScopedThreadRef }) 
             entry.approval.requestId,
           ])}
           entry={entry}
+          onOpenThread={onOpenThread}
         />
       ))}
     </div>

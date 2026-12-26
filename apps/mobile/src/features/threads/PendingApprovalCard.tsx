@@ -1,5 +1,8 @@
 import { Button } from "../../components/ui/Button";
-import type { ProviderApprovalOption, RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProviderApprovalOption } from "@t3tools/contracts/providerPolicy";
 import {
   hookApprovalBypassSteps,
   hookApprovalDurations,
@@ -10,6 +13,7 @@ import {
   approvalTextParts,
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
+  PROJECT_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
   pushHooksApprovalRows,
   sendApprovalFeedback,
@@ -19,7 +23,7 @@ import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import {
   approvalExplanationTarget,
@@ -36,8 +40,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
 import { cn } from "../../lib/cn";
+import { useEnvironmentScope } from "../../state/session";
 
 export interface PendingApprovalCardProps {
   readonly disabled?: boolean;
@@ -87,6 +93,10 @@ function PendingApprovalCardContent(
 ) {
   const gt = useGT();
   const m = useMessages();
+  const canRememberApproval = useEnvironmentScope(
+    props.threadRef.environmentId,
+    AuthSettingsWriteScope,
+  );
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferencesReady = AsyncResult.isSuccess(preferences) && !preferences.waiting;
@@ -104,6 +114,9 @@ function PendingApprovalCardContent(
     },
   ];
   const warning = options.find((option) => option.warning)?.warning;
+  const responseOptions = options.filter(
+    (option) => option.scope !== "project" || canRememberApproval,
+  );
   const canRespond = props.approval.responseCapability === "live";
   const disabled =
     props.disabled || !canRespond || props.respondingApprovalId === props.approval.requestId;
@@ -154,8 +167,8 @@ function PendingApprovalCardContent(
           </Text>
         </View>
       ) : (
-        <Text className="font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary">
-          <T>Approval needed</T>
+        <Text className="font-t3-bold text-2xs tracking-[1.1px] text-foreground-secondary">
+          {gt`Approval needed`.toUpperCase()}
         </Text>
       )}
       <Text className="font-t3-bold text-lg text-foreground">
@@ -358,7 +371,7 @@ function PendingApprovalCardContent(
             fullWidth
           />
         ) : null}
-        {options.map((option) =>
+        {responseOptions.map((option) =>
           props.approval.supportsTimedApproval && option.decision === "acceptForSession" ? (
             <View key={option.decision} className="flex-row items-center gap-2.5">
               <View className="min-w-0 flex-1">
@@ -411,7 +424,13 @@ function PendingApprovalCardContent(
           ) : (
             <Button
               key={option.decision}
-              label={m(option.label)}
+              label={
+                option.scope === "project"
+                  ? m(PROJECT_APPROVAL_LABEL)
+                  : props.approval.hookRequestId === undefined
+                    ? option.label
+                    : m(option.label)
+              }
               tone={
                 option.decision === "accept"
                   ? "primary"
@@ -539,6 +558,7 @@ function ApprovalDetail({
   readonly selectable?: boolean;
 }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   const { parts, tail, hiddenLength } = approvalTextParts(text);
   const content = (
     <ApprovalTextParts parts={parts} className={textClassName} selectable={selectable} />
@@ -555,8 +575,8 @@ function ApprovalDetail({
             {gt`${plural(
               { count: hiddenLength },
               {
-                one: gtPart`… ${{ hidden: hiddenLength.toLocaleString() }} character in the middle is not shown.`,
-                other: gtPart`… ${{ hidden: hiddenLength.toLocaleString() }} characters in the middle are not shown.`,
+                one: gtPart`… ${{ hidden: hiddenLength.toLocaleString(locale) }} character in the middle is not shown.`,
+                other: gtPart`… ${{ hidden: hiddenLength.toLocaleString(locale) }} characters in the middle are not shown.`,
               },
             )} The text ends with:`}
           </Text>

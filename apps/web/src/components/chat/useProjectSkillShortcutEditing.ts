@@ -1,4 +1,4 @@
-import type { ProjectSkillShortcutColors } from "@t3tools/contracts";
+import type { ProjectSkillShortcutColors } from "@t3tools/contracts/project";
 import { useEffect, useRef, useState } from "react";
 
 import {
