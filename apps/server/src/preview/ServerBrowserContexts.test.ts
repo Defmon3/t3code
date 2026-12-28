@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 
 import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts/browserProfile";
-import type { Browser, BrowserContext, BrowserType } from "playwright-core";
+import { chromium, type Browser, type BrowserContext, type BrowserType } from "playwright-core";
 import { beforeEach, describe, expect, vi } from "vite-plus/test";
 import { it } from "@effect/vitest";
 
@@ -136,6 +136,21 @@ describe("ServerBrowserContexts", () => {
       } finally {
         vi.useRealTimers();
       }
+    }),
+  );
+
+  it.effect("adds to the features Playwright disables instead of replacing them", () =>
+    withProfilePaths(async ({ options }) => {
+      launches.launch.mockResolvedValue(makeBrowser() as unknown as Browser);
+      const browserType = Object.assign(Object.create(chromium), { launch: launches.launch });
+      const pool = new ServerBrowserContexts({ ...options(), browserType });
+      await pool.contextFor("default", "agent");
+      const { args, ignoreDefaultArgs } = launches.launch.mock.calls[0]![0]!;
+      const isFeatures = (arg: string) => arg.startsWith("--disable-features=");
+      const replaced = (ignoreDefaultArgs as string[]).filter(isFeatures);
+      expect(replaced).toEqual([expect.stringContaining("Translate")]);
+      expect(args!.filter(isFeatures)).toEqual([`${replaced[0]},WebAssemblyTrapHandler`]);
+      await pool.close();
     }),
   );
 
