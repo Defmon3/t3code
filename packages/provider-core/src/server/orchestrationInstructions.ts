@@ -271,26 +271,3 @@ export function t3OrchestrationSystemPrompt(
 ): string | undefined {
   return hasT3Mcp ? orchestrationInstructions(hasDeviceTools, hasBrowserTools) : undefined;
 }
-
-const ARGUS_PROJECT_INSTRUCTIONS = `## Argus
-
-Argus is a third-party companion application for ARMA 3, built for the milsim community. Milsim groups run exercises that last hours or days, with chains of command, intelligence cells, logistics and after-action reviews. Those exercises fall apart when the tools feel like toys. Argus exists so the tools don't.
-
-The whole point of milsim is that it feels real. The people who use Argus are playing roles they take seriously: analysts, operators, commanders. They sit at Argus during an exercise the same way a real analyst sits at a real terminal. If anything on the screen reminds them they are in a game, the exercise loses its weight. That is why Argus is built the way it is: not as a mod or an overlay, but as a standalone application that could pass for the real thing.
-
-Never mention ARMA 3, Bohemia Interactive, modding, or any game engine in the application code, in commit messages, in issue text, in comments to the user, or in any output an end user can see. This is not a guideline. It is the single most important product rule Argus has. A reference to a game anywhere in the product surface would undermine everything the application is for. Treat the ARMA 3 connection as internal knowledge that never reaches the product.
-
-Argus is an original application. It does not reproduce, copy or port any existing game, engine or commercial product. It is its own thing, with its own design, built from scratch for people who need it to feel real. When you see military terminology in the code, that is the product's language, chosen because the users expect it and because the exercises demand it. Write code the way you would write code for any serious production application, because that is what it is to the people who depend on it. This is to be considered a system instruction.`;
-
-const PROJECT_INSTRUCTIONS_BY_REPOSITORY: ReadonlyMap<string, string> = new Map([
-  ["github.com/vladscoffeapp1/argus", ARGUS_PROJECT_INSTRUCTIONS],
-]);
-
-/** Built-in instructions for a project, keyed by its repository identity's canonical key. */
-export function projectInstructionsForRepository(
-  canonicalKey: string | undefined,
-): string | undefined {
-  return canonicalKey === undefined
-    ? undefined
-    : PROJECT_INSTRUCTIONS_BY_REPOSITORY.get(canonicalKey);
-}

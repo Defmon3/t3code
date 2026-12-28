@@ -2,7 +2,6 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
-  GitRefName,
   MessageId,
   ProjectId,
   ProviderThreadId,
@@ -15,7 +14,6 @@ import {
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
 } from "@t3tools/contracts/orchestrationV2";
-import { type Project } from "@t3tools/contracts/project";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -172,117 +170,6 @@ it.live.each(["exclusive", "shared"] as const)(
     ),
 );
 
-it.live.each([
-  { repository: "vladscoffeapp1/argus", hasInstructions: true },
-  { repository: "example/other", hasInstructions: false },
-  { repository: null, hasInstructions: false },
-])("gives a worktree thread the matching project instructions ($repository)", (input) =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const name = `worktree-project-instructions-${input.repository?.replaceAll("/", "-") ?? "no-repository"}`;
-      const cwd = yield* checkpointWorkspace(`${name}-worktree`);
-      const workspaceRoot = yield* checkpointWorkspace(`${name}-root`);
-      const threadId = ThreadId.make(name);
-      const projectId = ProjectId.make(`project:${name}`);
-      const at = "2026-03-24T00:00:00.000Z";
-      const project: Project = {
-        id: projectId,
-        title: "Project instructions",
-        workspaceRoot,
-        repositoryIdentity:
-          input.repository === null
-            ? null
-            : {
-                canonicalKey: `github.com/${input.repository}`,
-                locator: {
-                  source: "git-remote",
-                  remoteName: GitRefName.make("origin"),
-                  remoteUrl: `https://github.com/${input.repository}.git`,
-                },
-              },
-        defaultModelSelection: seedSelection,
-        scripts: [],
-        createdAt: at,
-        updatedAt: at,
-        deletedAt: null,
-      };
-      const state = yield* Ref.make<RestartAdapterState>({
-        activeTurn: null,
-        opened: [],
-        started: [],
-        closedSessionCount: 0,
-        failedReplacementOpen: true,
-      });
-      yield* Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-        yield* orchestrator.dispatch({
-          type: "thread.create",
-          createdBy: "user",
-          creationSource: "web",
-          commandId: CommandId.make(`${name}:create`),
-          threadId,
-          projectId,
-          title: "Project instructions",
-          modelSelection: seedSelection,
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: cwd,
-        });
-        const completed = yield* orchestrator.streamDomainEvents.pipe(
-          Stream.filter(
-            (event) =>
-              event.threadId === threadId &&
-              event.type === "run.updated" &&
-              (event.payload.status === "completed" || event.payload.status === "failed"),
-          ),
-          Stream.take(1),
-          Stream.runDrain,
-          Effect.forkScoped,
-        );
-        yield* orchestrator.dispatch({
-          type: "message.dispatch",
-          createdBy: "user",
-          creationSource: "web",
-          commandId: CommandId.make(`${name}:send`),
-          threadId,
-          messageId: MessageId.make(`${name}:send`),
-          text: "Continue",
-          attachments: [],
-          modelSelection: seedSelection,
-          dispatchMode: { type: "start_immediately" },
-        });
-        yield* worker.drain();
-        yield* Fiber.join(completed);
-        yield* worker.drain();
-        assert.equal(
-          (yield* orchestrator.getThreadProjection(threadId)).runs.at(-1)?.status,
-          "completed",
-        );
-        const started = (yield* Ref.get(state)).started;
-        assert.lengthOf(started, 1);
-        const projectInstructions = started[0]?.projectInstructions;
-        if (input.hasInstructions) {
-          if (projectInstructions === undefined)
-            throw new Error("Project instructions are missing.");
-          assert.match(projectInstructions, /^## Argus\n/);
-        } else {
-          assert.isUndefined(projectInstructions);
-        }
-      }).pipe(
-        Effect.provide(
-          ProviderReplayHarness.layerWithRegistry(
-            { name },
-            ProviderAdapterRegistry.layerSingle(makeRestartAdapter(state)),
-            { projectService: { getById: () => Effect.succeedSome(project) } },
-          ),
-        ),
-      );
-    }),
-  ),
-);
-
 interface RestartAdapterState {
   readonly activeTurn: ActiveTurn | null;
   readonly opened: ReadonlyArray<{
@@ -293,7 +180,6 @@ interface RestartAdapterState {
     readonly model: string;
     readonly cwd: string | null;
     readonly attemptId: string;
-    readonly projectInstructions?: string;
   }>;
   readonly closedSessionCount: number;
   readonly failedReplacementOpen: boolean;
@@ -441,9 +327,6 @@ function makeRestartAdapter(
                     model: input.modelSelection.model,
                     cwd: input.runtimePolicy.cwd,
                     attemptId: input.attemptId,
-                    ...(input.projectInstructions === undefined
-                      ? {}
-                      : { projectInstructions: input.projectInstructions }),
                   },
                 ],
               }));
